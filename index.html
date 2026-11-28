@@ -177,6 +177,37 @@
             transform: scale(1.1);
         }
 
+        .edit-handle {
+            position: absolute;
+            right: -10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            background-color: #3a76b1;
+            color: white;
+            border-radius: 50%;
+            z-index: 1002;
+            cursor: pointer;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            font-size: 11px;
+            font-weight: bold;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+            user-select: none;
+        }
+
+        .image-item:hover .edit-handle,
+        .image-item.selected .edit-handle {
+            display: flex;
+        }
+
+        .edit-handle:hover {
+            background-color: #285785;
+            transform: translateY(-50%) scale(1.1);
+        }
+
         /* Welcome message */
         #welcome {
             position: fixed;
@@ -190,34 +221,6 @@
             font-size: 14px;
             pointer-events: none;
             z-index: 10;
-        }
-
-        /* Right-side middle Edit button */
-        #btnToggleEditor {
-            position: fixed;
-            right: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            z-index: 2500;
-            padding: 12px 10px;
-            background: #222;
-            color: #fff;
-            border: 1px solid #444;
-            border-right: none;
-            border-radius: 8px 0 0 8px;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 600;
-            writing-mode: vertical-rl;
-            text-orientation: mixed;
-            letter-spacing: 1px;
-            box-shadow: -2px 2px 10px rgba(0, 0, 0, 0.2);
-            transition: background-color 0.15s, padding-right 0.15s;
-        }
-
-        #btnToggleEditor:hover {
-            background: #3a76b1;
-            padding-right: 14px;
         }
 
         /* Full Editor Modal / Overlay */
@@ -551,9 +554,6 @@
 <body>
     <div id="whiteboardpro" tabindex="0"></div>
 
-    <!-- Middle-right Edit button -->
-    <button id="btnToggleEditor" type="button" title="Open Image Editor">✎ Edit</button>
-
     <!-- Built-in Image Editor Overlay -->
     <div id="editorOverlay" aria-hidden="true">
         <aside class="editor-sidebar">
@@ -651,7 +651,7 @@
 
         <main class="editor-stage">
             <div id="editorHint" class="editor-hint">
-                Select an image on the whiteboard and click Edit, or click "Open" to load a file. Drag on canvas when Crop or Draw is active.
+                Click the ✎ button on any image to edit it, or click "Open" to load a file. Drag on canvas when Crop or Draw is active.
             </div>
             <canvas id="editorCanvas" width="800" height="500"></canvas>
         </main>
@@ -738,11 +738,34 @@
                     if (img.complete) setRatio();
                     else img.addEventListener('load', setRatio, { once: true });
                 }
+                ensureEditHandle(item);
                 bindItemHandles(item);
             });
         }
 
+        function ensureEditHandle(imageItem) {
+            if (!imageItem.querySelector('.edit-handle')) {
+                const editHandle = document.createElement('div');
+                editHandle.className = 'edit-handle';
+                editHandle.textContent = '✎';
+                editHandle.title = 'Edit image';
+                imageItem.appendChild(editHandle);
+            }
+        }
+
         function bindItemHandles(imageItem) {
+            const editHandle = imageItem.querySelector('.edit-handle');
+            if (editHandle && !editHandle.dataset.bound) {
+                editHandle.dataset.bound = '1';
+                editHandle.addEventListener('pointerdown', e => e.stopPropagation());
+                editHandle.addEventListener('click', e => {
+                    e.stopPropagation();
+                    selectImage(imageItem);
+                    const imgEl = imageItem.querySelector('img');
+                    openEditorWithImage(imgEl ? imgEl.src : null);
+                });
+            }
+
             const copyPasteHandle = imageItem.querySelector('.copy-paste-handle');
             if (copyPasteHandle && !copyPasteHandle.dataset.bound) {
                 copyPasteHandle.dataset.bound = '1';
@@ -773,7 +796,7 @@
             } else if (!hasImages && !existingWelcome) {
                 const welcome = document.createElement('div');
                 welcome.id = 'welcome';
-                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click Edit on the right, or Ctrl+S to save as whiteboardpro.html';
+                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click ✎ on an image to edit, or Ctrl+S to save as whiteboardpro.html';
                 whiteboardpro.appendChild(welcome);
             }
         }
@@ -878,7 +901,7 @@
         }
 
         function handlePointerDown(e) {
-            if (editorOverlay.contains(e.target) || e.target.id === 'btnToggleEditor') return;
+            if (editorOverlay.contains(e.target)) return;
             if (e.button !== undefined && e.button !== 0) return;
 
             if (e.target.classList.contains('delete-handle')) {
@@ -888,7 +911,7 @@
                 return;
             }
 
-            if (e.target.classList.contains('copy-paste-handle')) {
+            if (e.target.classList.contains('copy-paste-handle') || e.target.classList.contains('edit-handle')) {
                 e.stopPropagation();
                 return;
             }
@@ -1044,11 +1067,17 @@
             copyPasteHandle.textContent = '📋';
             copyPasteHandle.title = 'Copy image to clipboard';
 
+            const editHandle = document.createElement('div');
+            editHandle.className = 'edit-handle';
+            editHandle.textContent = '✎';
+            editHandle.title = 'Edit image';
+
             imageItem.appendChild(img);
             imageItem.appendChild(resizeHandleBottomRight);
             imageItem.appendChild(resizeHandleTopLeft);
             imageItem.appendChild(deleteHandle);
             imageItem.appendChild(copyPasteHandle);
+            imageItem.appendChild(editHandle);
 
             bindItemHandles(imageItem);
             whiteboardpro.appendChild(imageItem);
@@ -1175,14 +1204,6 @@
 
         function initEditor() {
             loadSavedApiKeys();
-
-            document.getElementById('btnToggleEditor').addEventListener('click', () => {
-                if (editorOverlay.classList.contains('open')) {
-                    closeEditor();
-                } else {
-                    openEditor(Boolean(selectedImage));
-                }
-            });
 
             document.getElementById('btnCloseEditor').addEventListener('click', closeEditor);
 
@@ -1335,12 +1356,11 @@
             apiStatus.className = `api-status show ${type}`;
         }
 
-        function openEditor(loadSelected) {
+        function openEditorWithImage(src) {
             editorOverlay.classList.add('open');
             editorOverlay.setAttribute('aria-hidden', 'false');
-            if (loadSelected && selectedImage) {
-                const imgEl = selectedImage.querySelector('img');
-                if (imgEl && imgEl.src) loadImageIntoEditor(imgEl.src);
+            if (src) {
+                loadImageIntoEditor(src);
             }
         }
 
@@ -1412,7 +1432,6 @@
                 editorHint.textContent = `Loaded (${editorCanvas.width} × ${editorCanvas.height}px)`;
             };
             tempImg.onerror = () => {
-                // Fallback without crossOrigin if external host blocks CORS
                 const fallbackImg = new Image();
                 fallbackImg.onload = () => {
                     editorCanvas.width = fallbackImg.naturalWidth || fallbackImg.width;
@@ -1741,7 +1760,6 @@
                 const formData = new FormData();
                 formData.append('image_file', blob, 'image.png');
 
-                // watermarkremover.io v1 endpoint; if blocked by browser CORS or endpoint policy, report clearly
                 const res = await fetch('https://api.watermarkremover.io/v1/remove', {
                     method: 'POST',
                     headers: { 'X-Api-Key': apiKey },
