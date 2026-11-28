@@ -3,27 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>whiteboard</title>
-    <meta name="description" content="A minimal browser whiteboard to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
+    <title>whiteboardpro</title>
+    <meta name="description" content="A minimal browser whiteboardpro to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
     <meta name="theme-color" content="#ffffff">
 
     <!-- Icons -->
-    <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/whiteboard/refs/heads/main/whiteboard.png">
-    <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/whiteboard/refs/heads/main/whiteboard.png">
+    <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/whiteboardpro/refs/heads/main/whiteboardpro.png">
+    <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/whiteboardpro/refs/heads/main/whiteboardpro.png">
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="whiteboard">
-    <meta property="og:description" content="A minimal browser whiteboard to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
-    <meta property="og:image" content="https://raw.githubusercontent.com/igiteam/whiteboard/refs/heads/main/whiteboard.png">
-    <meta property="og:image:alt" content="whiteboard icon">
+    <meta property="og:title" content="whiteboardpro">
+    <meta property="og:description" content="A minimal browser whiteboardpro to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
+    <meta property="og:image" content="https://raw.githubusercontent.com/igiteam/whiteboardpro/refs/heads/main/whiteboardpro.png">
+    <meta property="og:image:alt" content="whiteboardpro icon">
 
     <!-- Twitter / X -->
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="whiteboard">
-    <meta name="twitter:description" content="A minimal browser whiteboard to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
-    <meta name="twitter:image" content="https://raw.githubusercontent.com/igiteam/whiteboard/refs/heads/main/whiteboard.png">
-    <meta name="twitter:image:alt" content="whiteboard icon">
+    <meta name="twitter:title" content="whiteboardpro">
+    <meta name="twitter:description" content="A minimal browser whiteboardpro to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
+    <meta name="twitter:image" content="https://raw.githubusercontent.com/igiteam/whiteboardpro/refs/heads/main/whiteboardpro.png">
+    <meta name="twitter:image:alt" content="whiteboardpro icon">
 
     <style>
         * {
@@ -40,7 +40,7 @@
             cursor: default;
         }
 
-        #whiteboard {
+        #whiteboardpro {
             width: 100%;
             height: 100%;
             background-color: white;
@@ -50,7 +50,7 @@
             outline: none;
         }
 
-        #whiteboard.drag-active {
+        #whiteboardpro.drag-active {
             background-color: #f8fbff;
             outline: 2px dashed #3498db;
             outline-offset: -8px;
@@ -200,13 +200,13 @@
 </head>
 
 <body>
-    <div id="whiteboard" tabindex="0"></div>
+    <div id="whiteboardpro" tabindex="0"></div>
 
     <!-- Hidden file input for keyboard accessibility -->
     <input type="file" id="hiddenFileInput" accept="image/*" multiple>
 
     <script>
-        const whiteboard = document.getElementById('whiteboard');
+        const whiteboardpro = document.getElementById('whiteboardpro');
         const hiddenFileInput = document.getElementById('hiddenFileInput');
 
         // State variables
@@ -220,15 +220,15 @@
         let startSize = { width: 0, height: 0 };
         let startPos = { x: 0, y: 0 };
 
-        function initWhiteboard() {
+        function initwhiteboardpro() {
             // Re-attach listeners if page was saved with existing Base64 images in DOM
             hydrateExistingItems();
             updateWelcomeMessage();
 
             // Drag & drop events
-            whiteboard.addEventListener('dragover', handleDragOver);
-            whiteboard.addEventListener('dragleave', handleDragLeave);
-            whiteboard.addEventListener('drop', handleDrop);
+            whiteboardpro.addEventListener('dragover', handleDragOver);
+            whiteboardpro.addEventListener('dragleave', handleDragLeave);
+            whiteboardpro.addEventListener('drop', handleDrop);
 
             // Clipboard & keyboard events
             document.addEventListener('paste', handlePaste);
@@ -243,14 +243,14 @@
             // File input trigger
             hiddenFileInput.addEventListener('change', handleFileInput);
 
-            whiteboard.focus();
+            whiteboardpro.focus();
         }
 
         function hydrateExistingItems() {
             // Clean up any duplicate welcome nodes from saved snapshots
-            whiteboard.querySelectorAll('#welcome').forEach(el => el.remove());
+            whiteboardpro.querySelectorAll('#welcome').forEach(el => el.remove());
 
-            const existingItems = whiteboard.querySelectorAll('.image-item');
+            const existingItems = whiteboardpro.querySelectorAll('.image-item');
             existingItems.forEach(item => {
                 item.classList.remove('selected');
                 const img = item.querySelector('img');
@@ -290,7 +290,7 @@
         }
 
         function updateWelcomeMessage() {
-            const hasImages = whiteboard.querySelectorAll('.image-item').length > 0;
+            const hasImages = whiteboardpro.querySelectorAll('.image-item').length > 0;
             const existingWelcome = document.getElementById('welcome');
 
             if (hasImages && existingWelcome) {
@@ -298,26 +298,26 @@
             } else if (!hasImages && !existingWelcome) {
                 const welcome = document.createElement('div');
                 welcome.id = 'welcome';
-                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), then Ctrl+S to save as whiteboard.html with embedded images';
-                whiteboard.appendChild(welcome);
+                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), then Ctrl+S to save as whiteboardpro.html with embedded images';
+                whiteboardpro.appendChild(welcome);
             }
         }
 
         function handleDragOver(e) {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
-            whiteboard.classList.add('drag-active');
+            whiteboardpro.classList.add('drag-active');
         }
 
         function handleDragLeave(e) {
-            if (e.target === whiteboard) {
-                whiteboard.classList.remove('drag-active');
+            if (e.target === whiteboardpro) {
+                whiteboardpro.classList.remove('drag-active');
             }
         }
 
         async function handleDrop(e) {
             e.preventDefault();
-            whiteboard.classList.remove('drag-active');
+            whiteboardpro.classList.remove('drag-active');
 
             const files = Array.from(e.dataTransfer.files || []);
             const imageFiles = files.filter(file => file.type.startsWith('image/'));
@@ -345,7 +345,7 @@
 
             if (droppedUrl) {
                 if (droppedUrl.startsWith('data:image/')) {
-                    addImageToWhiteboard(droppedUrl, e.clientX, e.clientY);
+                    addImageTowhiteboardpro(droppedUrl, e.clientX, e.clientY);
                 } else {
                     try {
                         const res = await fetch(droppedUrl);
@@ -355,7 +355,7 @@
                         }
                     } catch {
                         // Cross-origin image that blocks fetch; still embed src as fallback
-                        addImageToWhiteboard(droppedUrl, e.clientX, e.clientY);
+                        addImageTowhiteboardpro(droppedUrl, e.clientX, e.clientY);
                     }
                 }
             }
@@ -442,8 +442,8 @@
                 return;
             }
 
-            if (e.target === document.body || e.target === whiteboard) {
-                whiteboard.focus();
+            if (e.target === document.body || e.target === whiteboardpro) {
+                whiteboardpro.focus();
                 deselectImage();
             }
         }
@@ -452,12 +452,12 @@
             if (!isDragging && !isResizing) return;
 
             if (isDragging && selectedImage) {
-                const whiteboardRect = whiteboard.getBoundingClientRect();
-                const x = e.clientX - whiteboardRect.left - dragOffset.x;
-                const y = e.clientY - whiteboardRect.top - dragOffset.y;
+                const whiteboardproRect = whiteboardpro.getBoundingClientRect();
+                const x = e.clientX - whiteboardproRect.left - dragOffset.x;
+                const y = e.clientY - whiteboardproRect.top - dragOffset.y;
 
-                const maxX = Math.max(0, whiteboardRect.width - selectedImage.offsetWidth);
-                const maxY = Math.max(0, whiteboardRect.height - selectedImage.offsetHeight);
+                const maxX = Math.max(0, whiteboardproRect.width - selectedImage.offsetWidth);
+                const maxY = Math.max(0, whiteboardproRect.height - selectedImage.offsetHeight);
 
                 selectedImage.style.left = `${Math.max(0, Math.min(x, maxX))}px`;
                 selectedImage.style.top = `${Math.max(0, Math.min(y, maxY))}px`;
@@ -504,23 +504,23 @@
         function addImageFromFile(file, x, y) {
             const reader = new FileReader();
             reader.onload = function (e) {
-                addImageToWhiteboard(e.target.result, x, y);
+                addImageTowhiteboardpro(e.target.result, x, y);
             };
             reader.readAsDataURL(file);
         }
 
-        function addImageToWhiteboard(src, x, y) {
+        function addImageTowhiteboardpro(src, x, y) {
             const imageItem = document.createElement('div');
             imageItem.className = 'image-item';
 
-            const whiteboardRect = whiteboard.getBoundingClientRect();
-            const imageWidth = Math.min(whiteboardRect.width * 0.45, 500);
+            const whiteboardproRect = whiteboardpro.getBoundingClientRect();
+            const imageWidth = Math.min(whiteboardproRect.width * 0.45, 500);
 
-            const posX = x - whiteboardRect.left - (imageWidth / 2);
-            const posY = y - whiteboardRect.top - (imageWidth / 2);
+            const posX = x - whiteboardproRect.left - (imageWidth / 2);
+            const posY = y - whiteboardproRect.top - (imageWidth / 2);
 
-            imageItem.style.left = `${Math.max(10, Math.min(posX, Math.max(10, whiteboardRect.width - imageWidth - 10)))}px`;
-            imageItem.style.top = `${Math.max(10, Math.min(posY, Math.max(10, whiteboardRect.height - imageWidth - 10)))}px`;
+            imageItem.style.left = `${Math.max(10, Math.min(posX, Math.max(10, whiteboardproRect.width - imageWidth - 10)))}px`;
+            imageItem.style.top = `${Math.max(10, Math.min(posY, Math.max(10, whiteboardproRect.height - imageWidth - 10)))}px`;
             imageItem.style.width = `${imageWidth}px`;
             imageItem.style.height = `${imageWidth}px`;
 
@@ -537,12 +537,12 @@
                 imageItem.style.height = `${newHeight}px`;
 
                 // Re-center vertically around drop/paste point once actual height is known
-                const centeredTop = y - whiteboardRect.top - (newHeight / 2);
-                const maxTop = Math.max(10, whiteboardRect.height - newHeight - 10);
+                const centeredTop = y - whiteboardproRect.top - (newHeight / 2);
+                const maxTop = Math.max(10, whiteboardproRect.height - newHeight - 10);
                 imageItem.style.top = `${Math.max(10, Math.min(centeredTop, maxTop))}px`;
 
                 const currentLeft = parseFloat(imageItem.style.left) || 10;
-                const maxLeft = Math.max(10, whiteboardRect.width - imageWidth - 10);
+                const maxLeft = Math.max(10, whiteboardproRect.width - imageWidth - 10);
                 if (currentLeft > maxLeft) {
                     imageItem.style.left = `${maxLeft}px`;
                 }
@@ -571,7 +571,7 @@
             imageItem.appendChild(copyPasteHandle);
 
             bindItemHandles(imageItem);
-            whiteboard.appendChild(imageItem);
+            whiteboardpro.appendChild(imageItem);
             updateWelcomeMessage();
             selectImage(imageItem);
         }
@@ -665,7 +665,7 @@
             });
         }
 
-        window.addEventListener('DOMContentLoaded', initWhiteboard);
+        window.addEventListener('DOMContentLoaded', initwhiteboardpro);
     </script>
 </body>
 </html>
