@@ -38,6 +38,7 @@
             width: 100vw;
             overflow: hidden;
             cursor: default;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
 
         #whiteboardpro {
@@ -186,14 +187,362 @@
             padding: 10px;
             background-color: rgba(255, 255, 255, 0.9);
             color: #999;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             font-size: 14px;
             pointer-events: none;
             z-index: 10;
         }
 
-        /* Hidden file input for keyboard accessibility */
-        #hiddenFileInput {
+        /* Right-side middle Edit button */
+        #btnToggleEditor {
+            position: fixed;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 2500;
+            padding: 12px 10px;
+            background: #222;
+            color: #fff;
+            border: 1px solid #444;
+            border-right: none;
+            border-radius: 8px 0 0 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            letter-spacing: 1px;
+            box-shadow: -2px 2px 10px rgba(0, 0, 0, 0.2);
+            transition: background-color 0.15s, padding-right 0.15s;
+        }
+
+        #btnToggleEditor:hover {
+            background: #3a76b1;
+            padding-right: 14px;
+        }
+
+        /* Full Editor Modal / Overlay */
+        #editorOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #141414;
+            z-index: 3000;
+            flex-direction: row;
+            overflow: hidden;
+        }
+
+        #editorOverlay.open {
+            display: flex;
+        }
+
+        /* Editor Sidebar */
+        .editor-sidebar {
+            width: 260px;
+            min-width: 260px;
+            height: 100%;
+            background: #efefef;
+            color: #111;
+            border-right: 1px solid #bdbdbd;
+            padding: 8px;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-auto-rows: min-content;
+            gap: 5px;
+            align-content: start;
+        }
+
+        .editor-header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #c4c4c4;
+            margin-bottom: 2px;
+        }
+
+        .editor-header span {
+            font-weight: 700;
+            font-size: 14px;
+            color: #222;
+        }
+
+        #btnCloseEditor {
+            width: auto;
+            padding: 3px 8px;
+            background: #d9534f;
+            color: #fff;
+            border: 1px solid #b52b27;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        #btnCloseEditor:hover {
+            background: #c9302c;
+        }
+
+        .api-panel {
+            grid-column: 1 / -1;
+            background: #e3ebf5;
+            border: 1px solid #9cb8d9;
+            border-radius: 4px;
+            padding: 7px;
+            margin-bottom: 2px;
+        }
+
+        .api-panel-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #1d4675;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .api-field-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            color: #222;
+            margin-top: 5px;
+            margin-bottom: 2px;
+        }
+
+        .api-field-label:first-of-type {
+            margin-top: 0;
+        }
+
+        .api-input {
+            width: 100%;
+            padding: 4px 6px;
+            border: 1px solid #999;
+            border-radius: 3px;
+            background: #fff;
+            font-family: monospace;
+            font-size: 11px;
+            color: #111;
+        }
+
+        .api-help {
+            font-size: 10px;
+            color: #444;
+            margin-top: 2px;
+            line-height: 1.3;
+        }
+
+        .api-help a {
+            color: #1d4675;
+        }
+
+        .api-actions {
+            display: flex;
+            gap: 4px;
+            margin-top: 6px;
+        }
+
+        .api-status {
+            margin-top: 5px;
+            padding: 4px 6px;
+            font-size: 11px;
+            border-radius: 3px;
+            display: none;
+            word-break: break-word;
+        }
+
+        .api-status.show {
+            display: block;
+        }
+
+        .api-status.ok {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+
+        .api-status.err {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+        .api-status.info {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+
+        .editor-sidebar strong {
+            grid-column: 1 / -1;
+            margin: 4px 0 1px 0;
+            font-size: 12px;
+            color: #333;
+        }
+
+        .editor-sidebar hr {
+            grid-column: 1 / -1;
+            border: 0;
+            height: 1px;
+            background: #c4c4c4;
+            margin: 4px 0;
+        }
+
+        .editor-sidebar button {
+            padding: 5px 4px;
+            background-color: #f7f7f7;
+            color: #111;
+            border: 1px solid #b8b8b8;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            text-align: center;
+            width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .editor-sidebar button:hover:not(:disabled) {
+            background-color: #dcdcdc;
+        }
+
+        .editor-sidebar button.selected {
+            outline: 2px solid #3a76b1;
+            background-color: #dce9f9;
+        }
+
+        .editor-sidebar button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .editor-sidebar button.primary-action {
+            grid-column: 1 / -1;
+            background-color: #3a76b1;
+            border-color: #275685;
+            color: #fff;
+            font-weight: 600;
+            padding: 6px;
+        }
+
+        .editor-sidebar button.primary-action:hover:not(:disabled) {
+            background-color: #2b5d8f;
+        }
+
+        .editor-sidebar button.apply-action {
+            grid-column: 1 / -1;
+            background-color: #1f8a4c;
+            border-color: #156637;
+            color: #fff;
+            font-weight: 600;
+            padding: 7px;
+        }
+
+        .editor-sidebar button.apply-action:hover:not(:disabled) {
+            background-color: #176e3b;
+        }
+
+        .color-box {
+            grid-column: 1 / -1;
+            padding: 5px;
+            border: 1px solid #c4c4c4;
+            background: #e6e6e6;
+            border-radius: 3px;
+        }
+
+        .color-box.disabled {
+            opacity: 0.45;
+            pointer-events: none;
+        }
+
+        .color-preview {
+            width: 100%;
+            height: 20px;
+            border: 1px solid #888;
+            margin-bottom: 4px;
+        }
+
+        .color-input {
+            width: 100%;
+            padding: 3px 5px;
+            margin-top: 3px;
+            border: 1px solid #b0b0b0;
+            background: #fff;
+            font-family: monospace;
+            font-size: 11px;
+        }
+
+        .resize-box {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .resize-box input[type="number"] {
+            width: 100%;
+            padding: 4px 6px;
+            border: 1px solid #b0b0b0;
+            border-radius: 3px;
+            background: #fff;
+            font-size: 12px;
+        }
+
+        .resize-box label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        /* Editor Canvas Area */
+        .editor-stage {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            overflow: auto;
+            position: relative;
+        }
+
+        .editor-hint {
+            color: #aaa;
+            font-size: 13px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        #editorCanvas {
+            background: repeating-conic-gradient(#d8d8d8 0% 25%, #ffffff 0% 50%) 50% / 16px 16px;
+            max-width: 100%;
+            max-height: calc(100vh - 70px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            cursor: crosshair;
+        }
+
+        #editorToast {
+            position: fixed;
+            bottom: 18px;
+            right: 24px;
+            background: #222;
+            color: #fff;
+            border: 1px solid #555;
+            padding: 8px 14px;
+            border-radius: 4px;
+            font-size: 12px;
+            z-index: 4000;
+            display: none;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+        }
+
+        .hidden-input {
             display: none;
         }
     </style>
@@ -202,14 +551,128 @@
 <body>
     <div id="whiteboardpro" tabindex="0"></div>
 
-    <!-- Hidden file input for keyboard accessibility -->
-    <input type="file" id="hiddenFileInput" accept="image/*" multiple>
+    <!-- Middle-right Edit button -->
+    <button id="btnToggleEditor" type="button" title="Open Image Editor">✎ Edit</button>
+
+    <!-- Built-in Image Editor Overlay -->
+    <div id="editorOverlay" aria-hidden="true">
+        <aside class="editor-sidebar">
+            <div class="editor-header">
+                <span>TinyIMG Editor</span>
+                <button id="btnCloseEditor" type="button">✕ Close</button>
+            </div>
+
+            <!-- API Keys prominently at top of sidebar -->
+            <div class="api-panel">
+                <div class="api-panel-title">
+                    <span>🔑 API Keys (LocalStorage)</span>
+                </div>
+
+                <label class="api-field-label" for="inputRemoveBgKey">remove.bg API Key</label>
+                <input type="password" id="inputRemoveBgKey" class="api-input" placeholder="Paste remove.bg key...">
+                <div class="api-help">
+                    Get key at <a href="https://www.remove.bg/api#api-key" target="_blank" rel="noopener">remove.bg/api</a>
+                </div>
+
+                <label class="api-field-label" for="inputWatermarkRemoverKey">watermarkremover.io API Key</label>
+                <input type="password" id="inputWatermarkRemoverKey" class="api-input" placeholder="Paste watermarkremover.io key...">
+                <div class="api-help">
+                    Get key at <a href="https://www.watermarkremover.io/api" target="_blank" rel="noopener">watermarkremover.io/api</a>
+                </div>
+
+                <div class="api-actions">
+                    <button id="btnSaveApiKeys" type="button">💾 Save Keys</button>
+                    <button id="btnClearApiKeys" type="button">🗑 Clear</button>
+                </div>
+                <div id="apiStatus" class="api-status"></div>
+            </div>
+
+            <button id="btnEditorOpen" type="button">📁 Open</button>
+            <button id="btnEditorLoadSelected" type="button">🖼 From Board</button>
+            <button id="btnEditorUndo" type="button" disabled>↩ Undo</button>
+            <button id="btnEditorRedo" type="button" disabled>↪ Redo</button>
+
+            <button id="btnEditorApplyToBoard" class="apply-action" type="button" disabled>✔ Apply to Whiteboard</button>
+
+            <hr>
+            <strong>AI Tools</strong>
+            <button id="btnEditorRemoveBg" class="primary-action" type="button" disabled>🎭 Remove BG (remove.bg)</button>
+            <button id="btnEditorRemoveWatermark" class="primary-action" type="button" disabled>✨ Remove Watermark</button>
+
+            <hr>
+            <strong>Transform</strong>
+            <button id="btnEditorFlipH" type="button" disabled>↔ Flip H</button>
+            <button id="btnEditorFlipV" type="button" disabled>↕ Flip V</button>
+            <button id="btnEditorRotateL" type="button" disabled>↺ Rotate L</button>
+            <button id="btnEditorRotateR" type="button" disabled>↻ Rotate R</button>
+            <button id="btnEditorCrop" type="button" disabled>✂ Crop</button>
+
+            <hr>
+            <strong>Merge</strong>
+            <button id="btnEditorMergeH" type="button" disabled>◫ Merge H</button>
+            <button id="btnEditorMergeV" type="button" disabled>▦ Merge V</button>
+            <button id="btnEditorPasteOverlay" type="button" disabled>📋 Overlay</button>
+
+            <hr>
+            <strong>Draw</strong>
+            <button id="btnDrawRectFill" type="button" disabled>■ Square</button>
+            <button id="btnDrawRectStroke" type="button" disabled>□ Outline</button>
+            <button id="btnDrawCircleFill" type="button" disabled>● Circle</button>
+            <button id="btnDrawCircleStroke" type="button" disabled>○ Outline</button>
+            <button id="btnDrawLine" type="button" disabled>/ Line</button>
+
+            <div class="color-box disabled" id="colorBox">
+                <div class="color-preview" id="colorPreview" style="background:#ff0000"></div>
+                <input type="text" id="inputColorHex" class="color-input" value="#ff0000" maxlength="7" aria-label="Hex color">
+                <input type="text" id="inputColorRgb" class="color-input" value="255,0,0" aria-label="RGB color">
+            </div>
+
+            <hr>
+            <strong>Resize</strong>
+            <div class="resize-box">
+                <input type="number" id="inputResizeW" min="1" placeholder="Width (px)" disabled>
+                <input type="number" id="inputResizeH" min="1" placeholder="Height (px)" disabled>
+                <label><input type="checkbox" id="checkKeepRatio" checked> Keep aspect ratio</label>
+                <button id="btnApplyResize" type="button" disabled>Apply Size</button>
+            </div>
+
+            <hr>
+            <strong>Download</strong>
+            <button id="btnDlPng" type="button" disabled>💾 PNG</button>
+            <button id="btnDlJpg" type="button" disabled>💾 JPG</button>
+            <button id="btnDlWebp" type="button" disabled>💾 WebP</button>
+
+            <hr>
+            <strong>Copy Base64</strong>
+            <button id="btnB64Png" type="button" disabled>📄 PNG B64</button>
+            <button id="btnB64Jpg" type="button" disabled>📄 JPG B64</button>
+            <button id="btnB64Webp" type="button" disabled>📄 WebP B64</button>
+        </aside>
+
+        <main class="editor-stage">
+            <div id="editorHint" class="editor-hint">
+                Select an image on the whiteboard and click Edit, or click "Open" to load a file. Drag on canvas when Crop or Draw is active.
+            </div>
+            <canvas id="editorCanvas" width="800" height="500"></canvas>
+        </main>
+    </div>
+
+    <div id="editorToast"></div>
+
+    <!-- Hidden file inputs -->
+    <input type="file" id="hiddenFileInput" class="hidden-input" accept="image/*" multiple>
+    <input type="file" id="editorOpenFile" class="hidden-input" accept="image/*">
+    <input type="file" id="editorMergeFile" class="hidden-input" accept="image/*">
+    <input type="file" id="editorOverlayFile" class="hidden-input" accept="image/*">
 
     <script>
+        const STORAGE_KEY_REMOVEBG = 'whiteboardpro_removebg_key';
+        const STORAGE_KEY_WATERMARK = 'whiteboardpro_watermarkremover_key';
+
         const whiteboardpro = document.getElementById('whiteboardpro');
         const hiddenFileInput = document.getElementById('hiddenFileInput');
 
-        // State variables
+        // Whiteboard state
         let selectedImage = null;
         let isDragging = false;
         let isResizing = false;
@@ -220,34 +683,46 @@
         let startSize = { width: 0, height: 0 };
         let startPos = { x: 0, y: 0 };
 
+        // Editor state
+        const editorOverlay = document.getElementById('editorOverlay');
+        const editorCanvas = document.getElementById('editorCanvas');
+        const editorCtx = editorCanvas.getContext('2d');
+        const editorHint = document.getElementById('editorHint');
+
+        let hasEditorImage = false;
+        let activeEditorTool = null; // 'crop', 'rect-fill', 'rect-stroke', 'circle-fill', 'circle-stroke', 'line'
+        let isPointerDownEditor = false;
+        let editorStartPt = { x: 0, y: 0 };
+        let editorSnapshotBeforeStroke = null;
+        let undoStack = [];
+        let redoStack = [];
+        let shapeColor = '#ff0000';
+        let aspectRatio = 1;
+        let mergeMode = null; // 'h' or 'v'
+
         function initwhiteboardpro() {
-            // Re-attach listeners if page was saved with existing Base64 images in DOM
             hydrateExistingItems();
             updateWelcomeMessage();
 
-            // Drag & drop events
             whiteboardpro.addEventListener('dragover', handleDragOver);
             whiteboardpro.addEventListener('dragleave', handleDragLeave);
             whiteboardpro.addEventListener('drop', handleDrop);
 
-            // Clipboard & keyboard events
             document.addEventListener('paste', handlePaste);
             document.addEventListener('keydown', handleKeyDown);
 
-            // Pointer events (supports mouse, touch, and stylus)
             document.addEventListener('pointerdown', handlePointerDown);
             document.addEventListener('pointermove', handlePointerMove);
             document.addEventListener('pointerup', handlePointerUp);
             document.addEventListener('pointercancel', handlePointerUp);
 
-            // File input trigger
             hiddenFileInput.addEventListener('change', handleFileInput);
 
+            initEditor();
             whiteboardpro.focus();
         }
 
         function hydrateExistingItems() {
-            // Clean up any duplicate welcome nodes from saved snapshots
             whiteboardpro.querySelectorAll('#welcome').forEach(el => el.remove());
 
             const existingItems = whiteboardpro.querySelectorAll('.image-item');
@@ -298,7 +773,7 @@
             } else if (!hasImages && !existingWelcome) {
                 const welcome = document.createElement('div');
                 welcome.id = 'welcome';
-                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), then Ctrl+S to save as whiteboardpro.html with embedded images';
+                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click Edit on the right, or Ctrl+S to save as whiteboardpro.html';
                 whiteboardpro.appendChild(welcome);
             }
         }
@@ -329,7 +804,6 @@
                 return;
             }
 
-            // Fallback: handle image dragged directly from another browser tab
             const html = e.dataTransfer.getData('text/html');
             const uriList = e.dataTransfer.getData('text/uri-list');
             let droppedUrl = null;
@@ -354,7 +828,6 @@
                             addImageFromFile(blob, e.clientX, e.clientY);
                         }
                     } catch {
-                        // Cross-origin image that blocks fetch; still embed src as fallback
                         addImageTowhiteboardpro(droppedUrl, e.clientX, e.clientY);
                     }
                 }
@@ -362,6 +835,7 @@
         }
 
         function handlePaste(e) {
+            if (editorOverlay.classList.contains('open')) return;
             if (!e.clipboardData || !e.clipboardData.items) return;
             const items = Array.from(e.clipboardData.items);
 
@@ -376,6 +850,12 @@
         }
 
         function handleKeyDown(e) {
+            if (e.key === 'Escape' && editorOverlay.classList.contains('open')) {
+                closeEditor();
+                return;
+            }
+            if (editorOverlay.classList.contains('open')) return;
+
             if ((e.key === 'Delete' || e.key === 'Backspace') && selectedImage) {
                 e.preventDefault();
                 deleteSelected();
@@ -398,6 +878,7 @@
         }
 
         function handlePointerDown(e) {
+            if (editorOverlay.contains(e.target) || e.target.id === 'btnToggleEditor') return;
             if (e.button !== undefined && e.button !== 0) return;
 
             if (e.target.classList.contains('delete-handle')) {
@@ -465,11 +946,11 @@
 
             if (isResizing && selectedImage) {
                 const deltaX = e.clientX - startPos.x;
-                const aspectRatio = parseFloat(selectedImage.dataset.aspectRatio) || 1;
+                const ratioVal = parseFloat(selectedImage.dataset.aspectRatio) || 1;
 
                 if (isTopLeftResize) {
                     const newWidth = Math.max(50, startSize.width - deltaX);
-                    const newHeight = newWidth / aspectRatio;
+                    const newHeight = newWidth / ratioVal;
                     if (newHeight < 50) return;
 
                     const widthChange = newWidth - startSize.width;
@@ -481,10 +962,10 @@
                     selectedImage.style.height = `${newHeight}px`;
                 } else {
                     const newWidth = Math.max(50, startSize.width + deltaX);
-                    const newHeight = newWidth / aspectRatio;
+                    const newHeight = newWidth / ratioVal;
 
                     if (newHeight < 50) {
-                        const adjustedWidth = Math.max(50, 50 * aspectRatio);
+                        const adjustedWidth = Math.max(50, 50 * ratioVal);
                         selectedImage.style.width = `${adjustedWidth}px`;
                         selectedImage.style.height = `50px`;
                     } else {
@@ -528,15 +1009,14 @@
             img.src = src;
 
             img.onload = function () {
-                const aspectRatio = (img.naturalWidth && img.naturalHeight)
+                const ratioVal = (img.naturalWidth && img.naturalHeight)
                     ? img.naturalWidth / img.naturalHeight
                     : 1;
-                imageItem.dataset.aspectRatio = aspectRatio;
+                imageItem.dataset.aspectRatio = ratioVal;
 
-                const newHeight = imageWidth / aspectRatio;
+                const newHeight = imageWidth / ratioVal;
                 imageItem.style.height = `${newHeight}px`;
 
-                // Re-center vertically around drop/paste point once actual height is known
                 const centeredTop = y - whiteboardproRect.top - (newHeight / 2);
                 const maxTop = Math.max(10, whiteboardproRect.height - newHeight - 10);
                 imageItem.style.top = `${Math.max(10, Math.min(centeredTop, maxTop))}px`;
@@ -653,16 +1133,709 @@
 
         function convertToPngBlob(imgElement) {
             return new Promise((resolve, reject) => {
-                const canvas = document.createElement('canvas');
-                canvas.width = imgElement.naturalWidth || imgElement.width;
-                canvas.height = imgElement.naturalHeight || imgElement.height;
-                const ctx = canvas.getContext('2d');
+                const c = document.createElement('canvas');
+                c.width = imgElement.naturalWidth || imgElement.width;
+                c.height = imgElement.naturalHeight || imgElement.height;
+                const ctx = c.getContext('2d');
                 ctx.drawImage(imgElement, 0, 0);
-                canvas.toBlob(blob => {
+                c.toBlob(blob => {
                     if (blob) resolve(blob);
                     else reject(new Error('Canvas toBlob failed'));
                 }, 'image/png');
             });
+        }
+
+        /* =========================================================
+           BUILT-IN TINYIMG EDITOR + API KEYS (LOCALSTORAGE)
+           ========================================================= */
+
+        const inputRemoveBgKey = document.getElementById('inputRemoveBgKey');
+        const inputWatermarkRemoverKey = document.getElementById('inputWatermarkRemoverKey');
+        const apiStatus = document.getElementById('apiStatus');
+        const colorBox = document.getElementById('colorBox');
+        const colorPreview = document.getElementById('colorPreview');
+        const inputColorHex = document.getElementById('inputColorHex');
+        const inputColorRgb = document.getElementById('inputColorRgb');
+        const inputResizeW = document.getElementById('inputResizeW');
+        const inputResizeH = document.getElementById('inputResizeH');
+        const checkKeepRatio = document.getElementById('checkKeepRatio');
+
+        const editorOpenFile = document.getElementById('editorOpenFile');
+        const editorMergeFile = document.getElementById('editorMergeFile');
+        const editorOverlayFile = document.getElementById('editorOverlayFile');
+
+        const editableControlIds = [
+            'btnEditorApplyToBoard', 'btnEditorRemoveBg', 'btnEditorRemoveWatermark',
+            'btnEditorFlipH', 'btnEditorFlipV', 'btnEditorRotateL', 'btnEditorRotateR',
+            'btnEditorCrop', 'btnEditorMergeH', 'btnEditorMergeV', 'btnEditorPasteOverlay',
+            'btnDrawRectFill', 'btnDrawRectStroke', 'btnDrawCircleFill', 'btnDrawCircleStroke',
+            'btnDrawLine', 'inputResizeW', 'inputResizeH', 'btnApplyResize',
+            'btnDlPng', 'btnDlJpg', 'btnDlWebp', 'btnB64Png', 'btnB64Jpg', 'btnB64Webp'
+        ];
+
+        function initEditor() {
+            loadSavedApiKeys();
+
+            document.getElementById('btnToggleEditor').addEventListener('click', () => {
+                if (editorOverlay.classList.contains('open')) {
+                    closeEditor();
+                } else {
+                    openEditor(Boolean(selectedImage));
+                }
+            });
+
+            document.getElementById('btnCloseEditor').addEventListener('click', closeEditor);
+
+            document.getElementById('btnSaveApiKeys').addEventListener('click', saveApiKeys);
+            document.getElementById('btnClearApiKeys').addEventListener('click', clearApiKeys);
+
+            document.getElementById('btnEditorOpen').addEventListener('click', () => editorOpenFile.click());
+            document.getElementById('btnEditorLoadSelected').addEventListener('click', () => {
+                if (!selectedImage) {
+                    showToast('No image selected on whiteboard');
+                    return;
+                }
+                const imgEl = selectedImage.querySelector('img');
+                if (imgEl && imgEl.src) loadImageIntoEditor(imgEl.src);
+            });
+
+            editorOpenFile.addEventListener('change', e => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = evt => loadImageIntoEditor(evt.target.result);
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            });
+
+            document.getElementById('btnEditorUndo').addEventListener('click', editorUndo);
+            document.getElementById('btnEditorRedo').addEventListener('click', editorRedo);
+            document.getElementById('btnEditorApplyToBoard').addEventListener('click', applyEditorToWhiteboard);
+
+            document.getElementById('btnEditorRemoveBg').addEventListener('click', runRemoveBg);
+            document.getElementById('btnEditorRemoveWatermark').addEventListener('click', runWatermarkRemover);
+
+            document.getElementById('btnEditorFlipH').addEventListener('click', () => flipEditorCanvas(true, false));
+            document.getElementById('btnEditorFlipV').addEventListener('click', () => flipEditorCanvas(false, true));
+            document.getElementById('btnEditorRotateL').addEventListener('click', () => rotateEditorCanvas(-90));
+            document.getElementById('btnEditorRotateR').addEventListener('click', () => rotateEditorCanvas(90));
+
+            document.getElementById('btnEditorCrop').addEventListener('click', () => toggleEditorTool('crop', 'btnEditorCrop'));
+            document.getElementById('btnDrawRectFill').addEventListener('click', () => toggleEditorTool('rect-fill', 'btnDrawRectFill'));
+            document.getElementById('btnDrawRectStroke').addEventListener('click', () => toggleEditorTool('rect-stroke', 'btnDrawRectStroke'));
+            document.getElementById('btnDrawCircleFill').addEventListener('click', () => toggleEditorTool('circle-fill', 'btnDrawCircleFill'));
+            document.getElementById('btnDrawCircleStroke').addEventListener('click', () => toggleEditorTool('circle-stroke', 'btnDrawCircleStroke'));
+            document.getElementById('btnDrawLine').addEventListener('click', () => toggleEditorTool('line', 'btnDrawLine'));
+
+            document.getElementById('btnEditorMergeH').addEventListener('click', () => {
+                mergeMode = 'h';
+                editorMergeFile.click();
+            });
+            document.getElementById('btnEditorMergeV').addEventListener('click', () => {
+                mergeMode = 'v';
+                editorMergeFile.click();
+            });
+            editorMergeFile.addEventListener('change', e => {
+                const file = e.target.files[0];
+                if (!file || !hasEditorImage) return;
+                const reader = new FileReader();
+                reader.onload = evt => mergeImageIntoEditor(evt.target.result, mergeMode);
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            });
+
+            document.getElementById('btnEditorPasteOverlay').addEventListener('click', () => editorOverlayFile.click());
+            editorOverlayFile.addEventListener('change', e => {
+                const file = e.target.files[0];
+                if (!file || !hasEditorImage) return;
+                const reader = new FileReader();
+                reader.onload = evt => overlayImageOnEditor(evt.target.result);
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            });
+
+            // Color sync
+            inputColorHex.addEventListener('input', () => {
+                const val = inputColorHex.value.trim();
+                if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+                    setShapeColor(val);
+                }
+            });
+            inputColorRgb.addEventListener('change', () => {
+                const parts = inputColorRgb.value.split(',').map(n => parseInt(n.trim(), 10));
+                if (parts.length === 3 && parts.every(n => !isNaN(n) && n >= 0 && n <= 255)) {
+                    const hex = '#' + parts.map(n => n.toString(16).padStart(2, '0')).join('');
+                    setShapeColor(hex);
+                }
+            });
+
+            // Resize controls
+            inputResizeW.addEventListener('input', () => {
+                if (!hasEditorImage || !checkKeepRatio.checked) return;
+                const w = parseInt(inputResizeW.value, 10);
+                if (w > 0) inputResizeH.value = Math.max(1, Math.round(w / aspectRatio));
+            });
+            inputResizeH.addEventListener('input', () => {
+                if (!hasEditorImage || !checkKeepRatio.checked) return;
+                const h = parseInt(inputResizeH.value, 10);
+                if (h > 0) inputResizeW.value = Math.max(1, Math.round(h * aspectRatio));
+            });
+            document.getElementById('btnApplyResize').addEventListener('click', applyEditorResize);
+
+            // Downloads & Base64
+            document.getElementById('btnDlPng').addEventListener('click', () => downloadEditorFormat('image/png', 'png'));
+            document.getElementById('btnDlJpg').addEventListener('click', () => downloadEditorFormat('image/jpeg', 'jpg'));
+            document.getElementById('btnDlWebp').addEventListener('click', () => downloadEditorFormat('image/webp', 'webp'));
+
+            document.getElementById('btnB64Png').addEventListener('click', () => copyEditorBase64('image/png'));
+            document.getElementById('btnB64Jpg').addEventListener('click', () => copyEditorBase64('image/jpeg'));
+            document.getElementById('btnB64Webp').addEventListener('click', () => copyEditorBase64('image/webp'));
+
+            // Canvas interactions
+            editorCanvas.addEventListener('pointerdown', onEditorPointerDown);
+            editorCanvas.addEventListener('pointermove', onEditorPointerMove);
+            window.addEventListener('pointerup', onEditorPointerUp);
+
+            setEditorControlsEnabled(false);
+        }
+
+        function loadSavedApiKeys() {
+            const rbg = localStorage.getItem(STORAGE_KEY_REMOVEBG) || '';
+            const wmr = localStorage.getItem(STORAGE_KEY_WATERMARK) || '';
+            inputRemoveBgKey.value = rbg;
+            inputWatermarkRemoverKey.value = wmr;
+            if (rbg || wmr) {
+                setApiStatus(`Loaded keys (${rbg ? 'remove.bg ✓' : 'remove.bg —'} | ${wmr ? 'watermarkremover.io ✓' : 'watermarkremover.io —'})`, 'ok');
+            }
+        }
+
+        function saveApiKeys() {
+            const rbg = inputRemoveBgKey.value.trim();
+            const wmr = inputWatermarkRemoverKey.value.trim();
+            if (rbg) localStorage.setItem(STORAGE_KEY_REMOVEBG, rbg);
+            else localStorage.removeItem(STORAGE_KEY_REMOVEBG);
+
+            if (wmr) localStorage.setItem(STORAGE_KEY_WATERMARK, wmr);
+            else localStorage.removeItem(STORAGE_KEY_WATERMARK);
+
+            setApiStatus('API keys saved to localStorage.', 'ok');
+            showToast('API keys saved to localStorage');
+        }
+
+        function clearApiKeys() {
+            localStorage.removeItem(STORAGE_KEY_REMOVEBG);
+            localStorage.removeItem(STORAGE_KEY_WATERMARK);
+            inputRemoveBgKey.value = '';
+            inputWatermarkRemoverKey.value = '';
+            setApiStatus('Cleared saved API keys.', 'info');
+        }
+
+        function setApiStatus(msg, type) {
+            apiStatus.textContent = msg;
+            apiStatus.className = `api-status show ${type}`;
+        }
+
+        function openEditor(loadSelected) {
+            editorOverlay.classList.add('open');
+            editorOverlay.setAttribute('aria-hidden', 'false');
+            if (loadSelected && selectedImage) {
+                const imgEl = selectedImage.querySelector('img');
+                if (imgEl && imgEl.src) loadImageIntoEditor(imgEl.src);
+            }
+        }
+
+        function closeEditor() {
+            clearActiveTool();
+            editorOverlay.classList.remove('open');
+            editorOverlay.setAttribute('aria-hidden', 'true');
+            whiteboardpro.focus();
+        }
+
+        function setEditorControlsEnabled(enabled) {
+            editableControlIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = !enabled;
+            });
+            updateUndoRedoButtons();
+        }
+
+        function setShapeColor(hex) {
+            shapeColor = hex.toLowerCase();
+            colorPreview.style.background = shapeColor;
+            inputColorHex.value = shapeColor;
+            const r = parseInt(shapeColor.slice(1, 3), 16);
+            const g = parseInt(shapeColor.slice(3, 5), 16);
+            const b = parseInt(shapeColor.slice(5, 7), 16);
+            inputColorRgb.value = `${r},${g},${b}`;
+        }
+
+        function toggleEditorTool(toolName, btnId) {
+            if (!hasEditorImage) return;
+            const wasSame = activeEditorTool === toolName;
+            clearActiveTool();
+            if (!wasSame) {
+                activeEditorTool = toolName;
+                const btn = document.getElementById(btnId);
+                if (btn) btn.classList.add('selected');
+                if (toolName.startsWith('rect') || toolName.startsWith('circle') || toolName === 'line') {
+                    colorBox.classList.remove('disabled');
+                }
+                editorHint.textContent = `Tool active: ${toolName}. Click and drag on the canvas.`;
+            } else {
+                editorHint.textContent = 'Select a tool on the left or click "Apply to Whiteboard".';
+            }
+        }
+
+        function clearActiveTool() {
+            activeEditorTool = null;
+            isPointerDownEditor = false;
+            editorSnapshotBeforeStroke = null;
+            document.querySelectorAll('.editor-sidebar button.selected').forEach(b => b.classList.remove('selected'));
+            colorBox.classList.add('disabled');
+        }
+
+        function loadImageIntoEditor(src) {
+            const tempImg = new Image();
+            tempImg.crossOrigin = 'anonymous';
+            tempImg.onload = () => {
+                editorCanvas.width = tempImg.naturalWidth || tempImg.width;
+                editorCanvas.height = tempImg.naturalHeight || tempImg.height;
+                editorCtx.clearRect(0, 0, editorCanvas.width, editorCanvas.height);
+                editorCtx.drawImage(tempImg, 0, 0);
+                hasEditorImage = true;
+                undoStack = [];
+                redoStack = [];
+                syncResizeInputs();
+                setEditorControlsEnabled(true);
+                pushUndoSnapshot();
+                clearActiveTool();
+                editorHint.textContent = `Loaded (${editorCanvas.width} × ${editorCanvas.height}px)`;
+            };
+            tempImg.onerror = () => {
+                // Fallback without crossOrigin if external host blocks CORS
+                const fallbackImg = new Image();
+                fallbackImg.onload = () => {
+                    editorCanvas.width = fallbackImg.naturalWidth || fallbackImg.width;
+                    editorCanvas.height = fallbackImg.naturalHeight || fallbackImg.height;
+                    editorCtx.clearRect(0, 0, editorCanvas.width, editorCanvas.height);
+                    editorCtx.drawImage(fallbackImg, 0, 0);
+                    hasEditorImage = true;
+                    undoStack = [];
+                    redoStack = [];
+                    syncResizeInputs();
+                    setEditorControlsEnabled(true);
+                    pushUndoSnapshot();
+                    clearActiveTool();
+                };
+                fallbackImg.src = src;
+            };
+            tempImg.src = src;
+        }
+
+        function syncResizeInputs() {
+            inputResizeW.value = editorCanvas.width;
+            inputResizeH.value = editorCanvas.height;
+            aspectRatio = editorCanvas.width / Math.max(1, editorCanvas.height);
+        }
+
+        function pushUndoSnapshot() {
+            const snapshot = {
+                width: editorCanvas.width,
+                height: editorCanvas.height,
+                dataUrl: editorCanvas.toDataURL('image/png')
+            };
+            undoStack.push(snapshot);
+            if (undoStack.length > 25) undoStack.shift();
+            redoStack = [];
+            updateUndoRedoButtons();
+        }
+
+        function restoreSnapshot(snap) {
+            const imgObj = new Image();
+            imgObj.onload = () => {
+                editorCanvas.width = snap.width;
+                editorCanvas.height = snap.height;
+                editorCtx.clearRect(0, 0, snap.width, snap.height);
+                editorCtx.drawImage(imgObj, 0, 0);
+                syncResizeInputs();
+                updateUndoRedoButtons();
+            };
+            imgObj.src = snap.dataUrl;
+        }
+
+        function editorUndo() {
+            if (undoStack.length <= 1) return;
+            const current = undoStack.pop();
+            redoStack.push(current);
+            restoreSnapshot(undoStack[undoStack.length - 1]);
+        }
+
+        function editorRedo() {
+            if (redoStack.length === 0) return;
+            const next = redoStack.pop();
+            undoStack.push(next);
+            restoreSnapshot(next);
+        }
+
+        function updateUndoRedoButtons() {
+            document.getElementById('btnEditorUndo').disabled = undoStack.length <= 1;
+            document.getElementById('btnEditorRedo').disabled = redoStack.length === 0;
+        }
+
+        function flipEditorCanvas(horiz, vert) {
+            if (!hasEditorImage) return;
+            const temp = document.createElement('canvas');
+            temp.width = editorCanvas.width;
+            temp.height = editorCanvas.height;
+            const tctx = temp.getContext('2d');
+            tctx.save();
+            tctx.translate(horiz ? temp.width : 0, vert ? temp.height : 0);
+            tctx.scale(horiz ? -1 : 1, vert ? -1 : 1);
+            tctx.drawImage(editorCanvas, 0, 0);
+            tctx.restore();
+
+            editorCtx.clearRect(0, 0, editorCanvas.width, editorCanvas.height);
+            editorCtx.drawImage(temp, 0, 0);
+            pushUndoSnapshot();
+        }
+
+        function rotateEditorCanvas(deg) {
+            if (!hasEditorImage) return;
+            const rad = (deg * Math.PI) / 180;
+            const swap = Math.abs(deg) % 180 === 90;
+            const nextW = swap ? editorCanvas.height : editorCanvas.width;
+            const nextH = swap ? editorCanvas.width : editorCanvas.height;
+
+            const temp = document.createElement('canvas');
+            temp.width = nextW;
+            temp.height = nextH;
+            const tctx = temp.getContext('2d');
+            tctx.translate(nextW / 2, nextH / 2);
+            tctx.rotate(rad);
+            tctx.drawImage(editorCanvas, -editorCanvas.width / 2, -editorCanvas.height / 2);
+
+            editorCanvas.width = nextW;
+            editorCanvas.height = nextH;
+            editorCtx.clearRect(0, 0, nextW, nextH);
+            editorCtx.drawImage(temp, 0, 0);
+            syncResizeInputs();
+            pushUndoSnapshot();
+        }
+
+        function applyEditorResize() {
+            if (!hasEditorImage) return;
+            const w = parseInt(inputResizeW.value, 10);
+            const h = parseInt(inputResizeH.value, 10);
+            if (!w || !h || w < 1 || h < 1) return;
+
+            const temp = document.createElement('canvas');
+            temp.width = w;
+            temp.height = h;
+            const tctx = temp.getContext('2d');
+            tctx.drawImage(editorCanvas, 0, 0, w, h);
+
+            editorCanvas.width = w;
+            editorCanvas.height = h;
+            editorCtx.clearRect(0, 0, w, h);
+            editorCtx.drawImage(temp, 0, 0);
+            syncResizeInputs();
+            pushUndoSnapshot();
+            showToast(`Resized to ${w}×${h}`);
+        }
+
+        function mergeImageIntoEditor(src, dir) {
+            const addImg = new Image();
+            addImg.onload = () => {
+                const w1 = editorCanvas.width;
+                const h1 = editorCanvas.height;
+                const w2 = addImg.naturalWidth || addImg.width;
+                const h2 = addImg.naturalHeight || addImg.height;
+
+                const nextW = dir === 'h' ? w1 + w2 : Math.max(w1, w2);
+                const nextH = dir === 'v' ? h1 + h2 : Math.max(h1, h2);
+
+                const temp = document.createElement('canvas');
+                temp.width = nextW;
+                temp.height = nextH;
+                const tctx = temp.getContext('2d');
+                tctx.drawImage(editorCanvas, 0, 0);
+                if (dir === 'h') tctx.drawImage(addImg, w1, 0);
+                else tctx.drawImage(addImg, 0, h1);
+
+                editorCanvas.width = nextW;
+                editorCanvas.height = nextH;
+                editorCtx.clearRect(0, 0, nextW, nextH);
+                editorCtx.drawImage(temp, 0, 0);
+                syncResizeInputs();
+                pushUndoSnapshot();
+            };
+            addImg.src = src;
+        }
+
+        function overlayImageOnEditor(src) {
+            const ovImg = new Image();
+            ovImg.onload = () => {
+                const w = Math.min(editorCanvas.width, ovImg.naturalWidth || ovImg.width);
+                const h = Math.min(editorCanvas.height, ovImg.naturalHeight || ovImg.height);
+                editorCtx.drawImage(ovImg, 0, 0, w, h);
+                pushUndoSnapshot();
+            };
+            ovImg.src = src;
+        }
+
+        function getCanvasCoords(e) {
+            const rect = editorCanvas.getBoundingClientRect();
+            const scaleX = editorCanvas.width / rect.width;
+            const scaleY = editorCanvas.height / rect.height;
+            return {
+                x: (e.clientX - rect.left) * scaleX,
+                y: (e.clientY - rect.top) * scaleY
+            };
+        }
+
+        function onEditorPointerDown(e) {
+            if (!hasEditorImage || !activeEditorTool) return;
+            isPointerDownEditor = true;
+            editorStartPt = getCanvasCoords(e);
+            editorSnapshotBeforeStroke = editorCtx.getImageData(0, 0, editorCanvas.width, editorCanvas.height);
+        }
+
+        function onEditorPointerMove(e) {
+            if (!isPointerDownEditor || !activeEditorTool || !editorSnapshotBeforeStroke) return;
+            const pt = getCanvasCoords(e);
+            editorCtx.putImageData(editorSnapshotBeforeStroke, 0, 0);
+            drawToolPreview(editorStartPt.x, editorStartPt.y, pt.x, pt.y, true);
+        }
+
+        function onEditorPointerUp(e) {
+            if (!isPointerDownEditor || !activeEditorTool || !editorSnapshotBeforeStroke) return;
+            const pt = getCanvasCoords(e);
+            isPointerDownEditor = false;
+            editorCtx.putImageData(editorSnapshotBeforeStroke, 0, 0);
+
+            if (activeEditorTool === 'crop') {
+                const x = Math.max(0, Math.min(editorStartPt.x, pt.x));
+                const y = Math.max(0, Math.min(editorStartPt.y, pt.y));
+                const w = Math.abs(pt.x - editorStartPt.x);
+                const h = Math.abs(pt.y - editorStartPt.y);
+                if (w >= 4 && h >= 4) {
+                    const cropped = editorCtx.getImageData(x, y, w, h);
+                    editorCanvas.width = Math.round(w);
+                    editorCanvas.height = Math.round(h);
+                    editorCtx.putImageData(cropped, 0, 0);
+                    syncResizeInputs();
+                    pushUndoSnapshot();
+                    clearActiveTool();
+                }
+            } else {
+                drawToolPreview(editorStartPt.x, editorStartPt.y, pt.x, pt.y, false);
+                pushUndoSnapshot();
+            }
+            editorSnapshotBeforeStroke = null;
+        }
+
+        function drawToolPreview(x1, y1, x2, y2, isPreview) {
+            editorCtx.save();
+            editorCtx.strokeStyle = shapeColor;
+            editorCtx.fillStyle = shapeColor;
+            editorCtx.lineWidth = Math.max(2, Math.round(Math.min(editorCanvas.width, editorCanvas.height) / 180));
+
+            if (activeEditorTool === 'crop') {
+                editorCtx.strokeStyle = '#00a8ff';
+                editorCtx.setLineDash([6, 4]);
+                editorCtx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+            } else if (activeEditorTool === 'rect-fill') {
+                editorCtx.fillRect(x1, y1, x2 - x1, y2 - y1);
+            } else if (activeEditorTool === 'rect-stroke') {
+                editorCtx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+            } else if (activeEditorTool === 'circle-fill') {
+                const rx = Math.abs(x2 - x1) / 2;
+                const ry = Math.abs(y2 - y1) / 2;
+                const cx = Math.min(x1, x2) + rx;
+                const cy = Math.min(y1, y2) + ry;
+                editorCtx.beginPath();
+                editorCtx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+                editorCtx.fill();
+            } else if (activeEditorTool === 'circle-stroke') {
+                const rx = Math.abs(x2 - x1) / 2;
+                const ry = Math.abs(y2 - y1) / 2;
+                const cx = Math.min(x1, x2) + rx;
+                const cy = Math.min(y1, y2) + ry;
+                editorCtx.beginPath();
+                editorCtx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+                editorCtx.stroke();
+            } else if (activeEditorTool === 'line') {
+                editorCtx.beginPath();
+                editorCtx.moveTo(x1, y1);
+                editorCtx.lineTo(x2, y2);
+                editorCtx.stroke();
+            }
+
+            if (!isPreview) editorCtx.setLineDash([]);
+            editorCtx.restore();
+        }
+
+        async function canvasToBlob(mimeType) {
+            return new Promise((resolve, reject) => {
+                editorCanvas.toBlob(blob => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('Failed to export canvas'));
+                }, mimeType, 0.92);
+            });
+        }
+
+        async function runRemoveBg() {
+            const apiKey = (inputRemoveBgKey.value || localStorage.getItem(STORAGE_KEY_REMOVEBG) || '').trim();
+            if (!apiKey) {
+                setApiStatus('Enter your remove.bg API key first.', 'err');
+                inputRemoveBgKey.focus();
+                return;
+            }
+            if (!hasEditorImage) return;
+
+            setApiStatus('Calling remove.bg API...', 'info');
+            try {
+                const blob = await canvasToBlob('image/png');
+                const formData = new FormData();
+                formData.append('image_file', blob, 'image.png');
+                formData.append('size', 'auto');
+                formData.append('format', 'png');
+
+                const res = await fetch('https://api.remove.bg/v1.0/removebg', {
+                    method: 'POST',
+                    headers: { 'X-Api-Key': apiKey },
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(`HTTP ${res.status}: ${errText || res.statusText}`);
+                }
+
+                const resultBlob = await res.blob();
+                const reader = new FileReader();
+                reader.onload = evt => {
+                    loadImageIntoEditor(evt.target.result);
+                    setApiStatus('Background removed via remove.bg!', 'ok');
+                    showToast('Background removed');
+                };
+                reader.readAsDataURL(resultBlob);
+            } catch (err) {
+                setApiStatus(`remove.bg error: ${err.message}`, 'err');
+                showToast('remove.bg failed');
+            }
+        }
+
+        async function runWatermarkRemover() {
+            const apiKey = (inputWatermarkRemoverKey.value || localStorage.getItem(STORAGE_KEY_WATERMARK) || '').trim();
+            if (!apiKey) {
+                setApiStatus('Enter your watermarkremover.io API key first.', 'err');
+                inputWatermarkRemoverKey.focus();
+                return;
+            }
+            if (!hasEditorImage) return;
+
+            setApiStatus('Calling watermarkremover.io API...', 'info');
+            try {
+                const blob = await canvasToBlob('image/png');
+                const formData = new FormData();
+                formData.append('image_file', blob, 'image.png');
+
+                // watermarkremover.io v1 endpoint; if blocked by browser CORS or endpoint policy, report clearly
+                const res = await fetch('https://api.watermarkremover.io/v1/remove', {
+                    method: 'POST',
+                    headers: { 'X-Api-Key': apiKey },
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(`HTTP ${res.status}: ${errText || res.statusText}`);
+                }
+
+                const contentType = res.headers.get('content-type') || '';
+                if (contentType.includes('application/json')) {
+                    const data = await res.json();
+                    const imgSrc = data.data?.url || data.url || data.image;
+                    if (imgSrc) {
+                        loadImageIntoEditor(imgSrc);
+                        setApiStatus('Watermark removed!', 'ok');
+                        showToast('Watermark removed');
+                        return;
+                    }
+                }
+
+                const resultBlob = await res.blob();
+                const reader = new FileReader();
+                reader.onload = evt => {
+                    loadImageIntoEditor(evt.target.result);
+                    setApiStatus('Watermark removed!', 'ok');
+                    showToast('Watermark removed');
+                };
+                reader.readAsDataURL(resultBlob);
+            } catch (err) {
+                setApiStatus(`watermarkremover.io error: ${err.message} (if CORS blocks direct browser calls, proxy via backend/worker).`, 'err');
+                showToast('Watermark remover failed');
+            }
+        }
+
+        function applyEditorToWhiteboard() {
+            if (!hasEditorImage) return;
+            const dataUrl = editorCanvas.toDataURL('image/png');
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+
+            if (selectedImage) {
+                const imgEl = selectedImage.querySelector('img');
+                const temp = new Image();
+                temp.onload = () => {
+                    const ratioVal = (temp.naturalWidth && temp.naturalHeight)
+                        ? temp.naturalWidth / temp.naturalHeight
+                        : 1;
+                    selectedImage.dataset.aspectRatio = ratioVal;
+                    const currentW = selectedImage.offsetWidth || 300;
+                    selectedImage.style.height = `${currentW / ratioVal}px`;
+                    if (imgEl) imgEl.src = dataUrl;
+                };
+                temp.src = dataUrl;
+            } else {
+                addImageTowhiteboardpro(dataUrl, centerX, centerY);
+            }
+
+            closeEditor();
+            showToast('Applied to whiteboard');
+        }
+
+        async function downloadEditorFormat(mimeType, ext) {
+            if (!hasEditorImage) return;
+            const blob = await canvasToBlob(mimeType);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `whiteboardpro-edit.${ext}`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
+
+        async function copyEditorBase64(mimeType) {
+            if (!hasEditorImage) return;
+            const dataUrl = editorCanvas.toDataURL(mimeType, 0.92);
+            try {
+                await navigator.clipboard.writeText(dataUrl);
+                showToast(`${mimeType} Base64 copied`);
+            } catch {
+                prompt('Copy Base64 string:', dataUrl);
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('editorToast');
+            toast.textContent = msg;
+            toast.style.display = 'block';
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => {
+                toast.style.display = 'none';
+            }, 2600);
         }
 
         window.addEventListener('DOMContentLoaded', initwhiteboardpro);
