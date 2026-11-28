@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>whiteboard</title>
+    <meta name="description" content="A minimal browser whiteboard to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
+    <meta name="theme-color" content="#ffffff">
+
+    <!-- Icons -->
+    <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/igiteam/whiteboard/refs/heads/main/whiteboard.png">
+    <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/igiteam/whiteboard/refs/heads/main/whiteboard.png">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="whiteboard">
+    <meta property="og:description" content="A minimal browser whiteboard to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
+    <meta property="og:image" content="https://raw.githubusercontent.com/igiteam/whiteboard/refs/heads/main/whiteboard.png">
+    <meta property="og:image:alt" content="whiteboard icon">
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="whiteboard">
+    <meta name="twitter:description" content="A minimal browser whiteboard to drag, drop, paste, resize, and arrange images with embedded Base64 persistence when saved as a webpage.">
+    <meta name="twitter:image" content="https://raw.githubusercontent.com/igiteam/whiteboard/refs/heads/main/whiteboard.png">
+    <meta name="twitter:image:alt" content="whiteboard icon">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: white;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            cursor: default;
+        }
+
+        #whiteboard {
+            width: 100%;
+            height: 100%;
+            background-color: white;
+            position: relative;
+            cursor: default;
+            user-select: none;
+            outline: none;
+        }
+
+        #whiteboard.drag-active {
+            background-color: #f8fbff;
+            outline: 2px dashed #3498db;
+            outline-offset: -8px;
+        }
+
+        .image-item {
+            position: absolute;
+            cursor: move;
+            user-select: none;
+            touch-action: none;
+            border: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        .image-item:hover {
+            border: 1px dashed #ccc;
+        }
+
+        .image-item.selected {
+            border: 1px solid #3498db;
+            z-index: 1000;
+        }
+
+        .image-item img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .resize-handle {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background-color: #3498db;
+            border: 2px solid white;
+            border-radius: 50%;
+            z-index: 1001;
+            cursor: nwse-resize;
+            display: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        .image-item:hover .resize-handle,
+        .image-item.selected .resize-handle {
+            display: block;
+        }
+
+        .image-item.selected .resize-handle {
+            background-color: #2980b9;
+        }
+
+        .resize-handle.top-left {
+            top: -6px;
+            left: -6px;
+            cursor: nwse-resize;
+        }
+
+        .resize-handle.bottom-right {
+            right: -6px;
+            bottom: -6px;
+            cursor: nwse-resize;
+        }
+
+        .delete-handle {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            width: 20px;
+            height: 20px;
+            background-color: #e74c3c;
+            color: white;
+            border-radius: 50%;
+            z-index: 1002;
+            cursor: pointer;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            font-size: 12px;
+            font-weight: bold;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+            user-select: none;
+        }
+
+        .image-item:hover .delete-handle,
+        .image-item.selected .delete-handle {
+            display: flex;
+        }
+
+        .delete-handle:hover {
+            background-color: #c0392b;
+            transform: scale(1.1);
+        }
+
+        .copy-paste-handle {
+            position: absolute;
+            left: -10px;
+            bottom: -10px;
+            width: 20px;
+            height: 20px;
+            background-color: #2ecc71;
+            color: white;
+            border-radius: 50%;
+            z-index: 1002;
+            cursor: pointer;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            font-size: 11px;
+            font-weight: bold;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+            user-select: none;
+        }
+
+        .image-item:hover .copy-paste-handle,
+        .image-item.selected .copy-paste-handle {
+            display: flex;
+        }
+
+        .copy-paste-handle:hover {
+            background-color: #27ae60;
+            transform: scale(1.1);
+        }
+
+        /* Welcome message */
+        #welcome {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            padding: 10px;
+            background-color: rgba(255, 255, 255, 0.9);
+            color: #999;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 14px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Hidden file input for keyboard accessibility */
+        #hiddenFileInput {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="whiteboard" tabindex="0"></div>
+
+    <!-- Hidden file input for keyboard accessibility -->
+    <input type="file" id="hiddenFileInput" accept="image/*" multiple>
+
+    <script>
+        const whiteboard = document.getElementById('whiteboard');
+        const hiddenFileInput = document.getElementById('hiddenFileInput');
+
+        // State variables
+        let selectedImage = null;
+        let isDragging = false;
+        let isResizing = false;
+        let isTopLeftResize = false;
+        let startImageLeft = 0;
+        let startImageTop = 0;
+        let dragOffset = { x: 0, y: 0 };
+        let startSize = { width: 0, height: 0 };
+        let startPos = { x: 0, y: 0 };
+
+        function initWhiteboard() {
+            // Re-attach listeners if page was saved with existing Base64 images in DOM
+            hydrateExistingItems();
+            updateWelcomeMessage();
+
+            // Drag & drop events
+            whiteboard.addEventListener('dragover', handleDragOver);
+            whiteboard.addEventListener('dragleave', handleDragLeave);
+            whiteboard.addEventListener('drop', handleDrop);
+
+            // Clipboard & keyboard events
+            document.addEventListener('paste', handlePaste);
+            document.addEventListener('keydown', handleKeyDown);
+
+            // Pointer events (supports mouse, touch, and stylus)
+            document.addEventListener('pointerdown', handlePointerDown);
+            document.addEventListener('pointermove', handlePointerMove);
+            document.addEventListener('pointerup', handlePointerUp);
+            document.addEventListener('pointercancel', handlePointerUp);
+
+            // File input trigger
+            hiddenFileInput.addEventListener('change', handleFileInput);
+
+            whiteboard.focus();
+        }
+
+        function hydrateExistingItems() {
+            // Clean up any duplicate welcome nodes from saved snapshots
+            whiteboard.querySelectorAll('#welcome').forEach(el => el.remove());
+
+            const existingItems = whiteboard.querySelectorAll('.image-item');
+            existingItems.forEach(item => {
+                item.classList.remove('selected');
+                const img = item.querySelector('img');
+                if (img) {
+                    const setRatio = () => {
+                        if (img.naturalWidth && img.naturalHeight) {
+                            item.dataset.aspectRatio = img.naturalWidth / img.naturalHeight;
+                        }
+                    };
+                    if (img.complete) setRatio();
+                    else img.addEventListener('load', setRatio, { once: true });
+                }
+                bindItemHandles(item);
+            });
+        }
+
+        function bindItemHandles(imageItem) {
+            const copyPasteHandle = imageItem.querySelector('.copy-paste-handle');
+            if (copyPasteHandle && !copyPasteHandle.dataset.bound) {
+                copyPasteHandle.dataset.bound = '1';
+                copyPasteHandle.addEventListener('pointerdown', e => e.stopPropagation());
+                copyPasteHandle.addEventListener('click', async e => {
+                    e.stopPropagation();
+                    await copyImageToClipboard(imageItem);
+                });
+            }
+
+            const deleteHandle = imageItem.querySelector('.delete-handle');
+            if (deleteHandle && !deleteHandle.dataset.bound) {
+                deleteHandle.dataset.bound = '1';
+                deleteHandle.addEventListener('pointerdown', e => e.stopPropagation());
+                deleteHandle.addEventListener('click', e => {
+                    e.stopPropagation();
+                    deleteImage(imageItem);
+                });
+            }
+        }
+
+        function updateWelcomeMessage() {
+            const hasImages = whiteboard.querySelectorAll('.image-item').length > 0;
+            const existingWelcome = document.getElementById('welcome');
+
+            if (hasImages && existingWelcome) {
+                existingWelcome.remove();
+            } else if (!hasImages && !existingWelcome) {
+                const welcome = document.createElement('div');
+                welcome.id = 'welcome';
+                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), then Ctrl+S to save as whiteboard.html with embedded images';
+                whiteboard.appendChild(welcome);
+            }
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            whiteboard.classList.add('drag-active');
+        }
+
+        function handleDragLeave(e) {
+            if (e.target === whiteboard) {
+                whiteboard.classList.remove('drag-active');
+            }
+        }
+
+        async function handleDrop(e) {
+            e.preventDefault();
+            whiteboard.classList.remove('drag-active');
+
+            const files = Array.from(e.dataTransfer.files || []);
+            const imageFiles = files.filter(file => file.type.startsWith('image/'));
+
+            if (imageFiles.length > 0) {
+                imageFiles.forEach((file, idx) => {
+                    addImageFromFile(file, e.clientX + idx * 20, e.clientY + idx * 20);
+                });
+                return;
+            }
+
+            // Fallback: handle image dragged directly from another browser tab
+            const html = e.dataTransfer.getData('text/html');
+            const uriList = e.dataTransfer.getData('text/uri-list');
+            let droppedUrl = null;
+
+            if (html) {
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const img = doc.querySelector('img');
+                if (img && img.src) droppedUrl = img.src;
+            }
+            if (!droppedUrl && uriList) {
+                droppedUrl = uriList.split('\n').find(line => line && !line.startsWith('#')) || null;
+            }
+
+            if (droppedUrl) {
+                if (droppedUrl.startsWith('data:image/')) {
+                    addImageToWhiteboard(droppedUrl, e.clientX, e.clientY);
+                } else {
+                    try {
+                        const res = await fetch(droppedUrl);
+                        const blob = await res.blob();
+                        if (blob.type.startsWith('image/')) {
+                            addImageFromFile(blob, e.clientX, e.clientY);
+                        }
+                    } catch {
+                        // Cross-origin image that blocks fetch; still embed src as fallback
+                        addImageToWhiteboard(droppedUrl, e.clientX, e.clientY);
+                    }
+                }
+            }
+        }
+
+        function handlePaste(e) {
+            if (!e.clipboardData || !e.clipboardData.items) return;
+            const items = Array.from(e.clipboardData.items);
+
+            items.forEach(item => {
+                if (item.type.startsWith('image/')) {
+                    const file = item.getAsFile();
+                    if (file) {
+                        addImageFromFile(file, window.innerWidth / 2, window.innerHeight / 2);
+                    }
+                }
+            });
+        }
+
+        function handleKeyDown(e) {
+            if ((e.key === 'Delete' || e.key === 'Backspace') && selectedImage) {
+                e.preventDefault();
+                deleteSelected();
+            } else if (e.key === 'Escape' && selectedImage) {
+                deselectImage();
+            } else if (e.key === 'Enter' && !selectedImage) {
+                e.preventDefault();
+                hiddenFileInput.click();
+            }
+        }
+
+        function handleFileInput(e) {
+            const files = Array.from(e.target.files || []);
+            files.forEach((file, idx) => {
+                if (file.type.startsWith('image/')) {
+                    addImageFromFile(file, window.innerWidth / 2 + idx * 20, window.innerHeight / 2 + idx * 20);
+                }
+            });
+            hiddenFileInput.value = '';
+        }
+
+        function handlePointerDown(e) {
+            if (e.button !== undefined && e.button !== 0) return;
+
+            if (e.target.classList.contains('delete-handle')) {
+                e.stopPropagation();
+                const imageItem = e.target.closest('.image-item');
+                if (imageItem) deleteImage(imageItem);
+                return;
+            }
+
+            if (e.target.classList.contains('copy-paste-handle')) {
+                e.stopPropagation();
+                return;
+            }
+
+            if (e.target.classList.contains('resize-handle')) {
+                const imageItem = e.target.closest('.image-item');
+                if (!imageItem) return;
+
+                selectImage(imageItem);
+                isResizing = true;
+                startSize.width = imageItem.offsetWidth;
+                startSize.height = imageItem.offsetHeight;
+                startPos.x = e.clientX;
+                startPos.y = e.clientY;
+                startImageLeft = parseFloat(imageItem.style.left) || 0;
+                startImageTop = parseFloat(imageItem.style.top) || 0;
+                isTopLeftResize = e.target.classList.contains('top-left');
+
+                e.stopPropagation();
+                return;
+            }
+
+            const imageItem = e.target.closest('.image-item');
+            if (imageItem) {
+                selectImage(imageItem);
+                isDragging = true;
+                const rect = imageItem.getBoundingClientRect();
+                dragOffset.x = e.clientX - rect.left;
+                dragOffset.y = e.clientY - rect.top;
+
+                e.stopPropagation();
+                return;
+            }
+
+            if (e.target === document.body || e.target === whiteboard) {
+                whiteboard.focus();
+                deselectImage();
+            }
+        }
+
+        function handlePointerMove(e) {
+            if (!isDragging && !isResizing) return;
+
+            if (isDragging && selectedImage) {
+                const whiteboardRect = whiteboard.getBoundingClientRect();
+                const x = e.clientX - whiteboardRect.left - dragOffset.x;
+                const y = e.clientY - whiteboardRect.top - dragOffset.y;
+
+                const maxX = Math.max(0, whiteboardRect.width - selectedImage.offsetWidth);
+                const maxY = Math.max(0, whiteboardRect.height - selectedImage.offsetHeight);
+
+                selectedImage.style.left = `${Math.max(0, Math.min(x, maxX))}px`;
+                selectedImage.style.top = `${Math.max(0, Math.min(y, maxY))}px`;
+            }
+
+            if (isResizing && selectedImage) {
+                const deltaX = e.clientX - startPos.x;
+                const aspectRatio = parseFloat(selectedImage.dataset.aspectRatio) || 1;
+
+                if (isTopLeftResize) {
+                    const newWidth = Math.max(50, startSize.width - deltaX);
+                    const newHeight = newWidth / aspectRatio;
+                    if (newHeight < 50) return;
+
+                    const widthChange = newWidth - startSize.width;
+                    const heightChange = newHeight - startSize.height;
+
+                    selectedImage.style.left = `${startImageLeft - widthChange}px`;
+                    selectedImage.style.top = `${startImageTop - heightChange}px`;
+                    selectedImage.style.width = `${newWidth}px`;
+                    selectedImage.style.height = `${newHeight}px`;
+                } else {
+                    const newWidth = Math.max(50, startSize.width + deltaX);
+                    const newHeight = newWidth / aspectRatio;
+
+                    if (newHeight < 50) {
+                        const adjustedWidth = Math.max(50, 50 * aspectRatio);
+                        selectedImage.style.width = `${adjustedWidth}px`;
+                        selectedImage.style.height = `50px`;
+                    } else {
+                        selectedImage.style.width = `${newWidth}px`;
+                        selectedImage.style.height = `${newHeight}px`;
+                    }
+                }
+            }
+        }
+
+        function handlePointerUp() {
+            isDragging = false;
+            isResizing = false;
+            isTopLeftResize = false;
+        }
+
+        function addImageFromFile(file, x, y) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                addImageToWhiteboard(e.target.result, x, y);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function addImageToWhiteboard(src, x, y) {
+            const imageItem = document.createElement('div');
+            imageItem.className = 'image-item';
+
+            const whiteboardRect = whiteboard.getBoundingClientRect();
+            const imageWidth = Math.min(whiteboardRect.width * 0.45, 500);
+
+            const posX = x - whiteboardRect.left - (imageWidth / 2);
+            const posY = y - whiteboardRect.top - (imageWidth / 2);
+
+            imageItem.style.left = `${Math.max(10, Math.min(posX, Math.max(10, whiteboardRect.width - imageWidth - 10)))}px`;
+            imageItem.style.top = `${Math.max(10, Math.min(posY, Math.max(10, whiteboardRect.height - imageWidth - 10)))}px`;
+            imageItem.style.width = `${imageWidth}px`;
+            imageItem.style.height = `${imageWidth}px`;
+
+            const img = document.createElement('img');
+            img.src = src;
+
+            img.onload = function () {
+                const aspectRatio = (img.naturalWidth && img.naturalHeight)
+                    ? img.naturalWidth / img.naturalHeight
+                    : 1;
+                imageItem.dataset.aspectRatio = aspectRatio;
+
+                const newHeight = imageWidth / aspectRatio;
+                imageItem.style.height = `${newHeight}px`;
+
+                // Re-center vertically around drop/paste point once actual height is known
+                const centeredTop = y - whiteboardRect.top - (newHeight / 2);
+                const maxTop = Math.max(10, whiteboardRect.height - newHeight - 10);
+                imageItem.style.top = `${Math.max(10, Math.min(centeredTop, maxTop))}px`;
+
+                const currentLeft = parseFloat(imageItem.style.left) || 10;
+                const maxLeft = Math.max(10, whiteboardRect.width - imageWidth - 10);
+                if (currentLeft > maxLeft) {
+                    imageItem.style.left = `${maxLeft}px`;
+                }
+            };
+
+            const resizeHandleBottomRight = document.createElement('div');
+            resizeHandleBottomRight.className = 'resize-handle bottom-right';
+
+            const resizeHandleTopLeft = document.createElement('div');
+            resizeHandleTopLeft.className = 'resize-handle top-left';
+
+            const deleteHandle = document.createElement('div');
+            deleteHandle.className = 'delete-handle';
+            deleteHandle.textContent = '×';
+            deleteHandle.title = 'Remove image';
+
+            const copyPasteHandle = document.createElement('div');
+            copyPasteHandle.className = 'copy-paste-handle';
+            copyPasteHandle.textContent = '📋';
+            copyPasteHandle.title = 'Copy image to clipboard';
+
+            imageItem.appendChild(img);
+            imageItem.appendChild(resizeHandleBottomRight);
+            imageItem.appendChild(resizeHandleTopLeft);
+            imageItem.appendChild(deleteHandle);
+            imageItem.appendChild(copyPasteHandle);
+
+            bindItemHandles(imageItem);
+            whiteboard.appendChild(imageItem);
+            updateWelcomeMessage();
+            selectImage(imageItem);
+        }
+
+        function selectImage(imageItem) {
+            if (selectedImage && selectedImage !== imageItem) {
+                selectedImage.classList.remove('selected');
+            }
+
+            selectedImage = imageItem;
+            selectedImage.classList.add('selected');
+
+            const allImages = document.querySelectorAll('.image-item');
+            let maxZIndex = 1;
+            allImages.forEach(img => {
+                const zIndex = parseInt(window.getComputedStyle(img).zIndex, 10) || 1;
+                if (zIndex > maxZIndex) maxZIndex = zIndex;
+                if (img !== selectedImage) {
+                    img.style.zIndex = '1';
+                }
+            });
+            selectedImage.style.zIndex = (maxZIndex + 1).toString();
+        }
+
+        function deselectImage() {
+            if (selectedImage) {
+                selectedImage.classList.remove('selected');
+                selectedImage = null;
+            }
+            updateWelcomeMessage();
+        }
+
+        function deleteImage(imageItem) {
+            if (imageItem === selectedImage) {
+                selectedImage = null;
+            }
+            imageItem.remove();
+            updateWelcomeMessage();
+        }
+
+        function deleteSelected() {
+            if (selectedImage) {
+                deleteImage(selectedImage);
+            }
+        }
+
+        async function copyImageToClipboard(imageItem) {
+            const imgElement = imageItem.querySelector('img');
+            const copyPasteHandle = imageItem.querySelector('.copy-paste-handle');
+            if (!imgElement) return;
+
+            const showCopiedFeedback = () => {
+                if (!copyPasteHandle) return;
+                copyPasteHandle.style.backgroundColor = '#27ae60';
+                copyPasteHandle.textContent = '✓';
+                setTimeout(() => {
+                    copyPasteHandle.style.backgroundColor = '';
+                    copyPasteHandle.textContent = '📋';
+                }, 1000);
+            };
+
+            try {
+                const response = await fetch(imgElement.src);
+                const blob = await response.blob();
+                const pngBlob = blob.type === 'image/png' ? blob : await convertToPngBlob(imgElement);
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+                showCopiedFeedback();
+            } catch {
+                try {
+                    const pngBlob = await convertToPngBlob(imgElement);
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+                    showCopiedFeedback();
+                } catch (err) {
+                    console.error('Failed to copy image:', err);
+                    alert('Failed to copy image to clipboard in this browser.');
+                }
+            }
+        }
+
+        function convertToPngBlob(imgElement) {
+            return new Promise((resolve, reject) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = imgElement.naturalWidth || imgElement.width;
+                canvas.height = imgElement.naturalHeight || imgElement.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(imgElement, 0, 0);
+                canvas.toBlob(blob => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('Canvas toBlob failed'));
+                }, 'image/png');
+            });
+        }
+
+        window.addEventListener('DOMContentLoaded', initWhiteboard);
+    </script>
+</body>
+</html>
