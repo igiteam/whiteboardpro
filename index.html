@@ -179,8 +179,8 @@
 
         .edit-handle {
             position: absolute;
-            right: -10px;
-            top: 50%;
+            right: -11px;
+            top: calc(50% - 14px);
             transform: translateY(-50%);
             width: 22px;
             height: 22px;
@@ -205,6 +205,38 @@
 
         .edit-handle:hover {
             background-color: #285785;
+            transform: translateY(-50%) scale(1.1);
+        }
+
+        .save-b64-handle {
+            position: absolute;
+            right: -11px;
+            top: calc(50% + 14px);
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            background-color: #8e44ad;
+            color: white;
+            border-radius: 50%;
+            z-index: 1002;
+            cursor: pointer;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            font-size: 10px;
+            font-weight: 700;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+            user-select: none;
+        }
+
+        .image-item:hover .save-b64-handle,
+        .image-item.selected .save-b64-handle {
+            display: flex;
+        }
+
+        .save-b64-handle:hover {
+            background-color: #6c3483;
             transform: translateY(-50%) scale(1.1);
         }
 
@@ -448,6 +480,48 @@
             background-color: #176e3b;
         }
 
+        /* Square / Favicon Crop Controls in Sidebar */
+        .square-box {
+            grid-column: 1 / -1;
+            padding: 6px;
+            border: 1px solid #c4c4c4;
+            background: #e6e6e6;
+            border-radius: 3px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .square-box.disabled {
+            opacity: 0.45;
+            pointer-events: none;
+        }
+
+        .square-zoom-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+        }
+
+        .square-zoom-row input[type="range"] {
+            flex: 1;
+            accent-color: #3a76b1;
+            cursor: pointer;
+        }
+
+        .square-zoom-row span {
+            min-width: 36px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .square-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+        }
+
         .color-box {
             grid-column: 1 / -1;
             padding: 5px;
@@ -528,6 +602,7 @@
             max-height: calc(100vh - 70px);
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
             cursor: crosshair;
+            touch-action: none;
         }
 
         #editorToast {
@@ -593,6 +668,21 @@
             <button id="btnEditorRedo" type="button" disabled>↪ Redo</button>
 
             <button id="btnEditorApplyToBoard" class="apply-action" type="button" disabled>✔ Apply to Whiteboard</button>
+
+            <hr>
+            <strong>Image to Square (256×256)</strong>
+            <button id="btnEditorSquareMode" class="primary-action" type="button" disabled>⬛ Square Crop / Favicon</button>
+            <div class="square-box disabled" id="squareBox">
+                <div class="square-zoom-row">
+                    <span>Zoom</span>
+                    <input type="range" id="squareZoomSlider" min="0.2" max="5" step="0.01" value="1">
+                    <span id="squareZoomValue">100%</span>
+                </div>
+                <div class="square-actions">
+                    <button id="btnSquareApply" type="button">✔ Commit 256²</button>
+                    <button id="btnSquareCancel" type="button">✕ Cancel</button>
+                </div>
+            </div>
 
             <hr>
             <strong>AI Tools</strong>
@@ -690,7 +780,7 @@
         const editorHint = document.getElementById('editorHint');
 
         let hasEditorImage = false;
-        let activeEditorTool = null; // 'crop', 'rect-fill', 'rect-stroke', 'circle-fill', 'circle-stroke', 'line'
+        let activeEditorTool = null; // 'crop', 'square', 'rect-fill', 'rect-stroke', 'circle-fill', 'circle-stroke', 'line'
         let isPointerDownEditor = false;
         let editorStartPt = { x: 0, y: 0 };
         let editorSnapshotBeforeStroke = null;
@@ -699,6 +789,18 @@
         let shapeColor = '#ff0000';
         let aspectRatio = 1;
         let mergeMode = null; // 'h' or 'v'
+
+        // Image-to-Square (256x256) interactive state
+        const SQUARE_SIZE = 256;
+        const SQUARE_MIN_ZOOM = 0.2;
+        const SQUARE_MAX_ZOOM = 5;
+        let squareSourceImg = null;
+        let squareBaseScale = 1;
+        let squareZoom = 1;
+        let squareOffsetX = 0;
+        let squareOffsetY = 0;
+        let squareDragStart = { x: 0, y: 0 };
+        let squareDragStartOffset = { x: 0, y: 0 };
 
         function initwhiteboardpro() {
             hydrateExistingItems();
@@ -739,6 +841,7 @@
                     else img.addEventListener('load', setRatio, { once: true });
                 }
                 ensureEditHandle(item);
+                ensureSaveB64Handle(item);
                 bindItemHandles(item);
             });
         }
@@ -753,6 +856,16 @@
             }
         }
 
+        function ensureSaveB64Handle(imageItem) {
+            if (!imageItem.querySelector('.save-b64-handle')) {
+                const saveB64Handle = document.createElement('div');
+                saveB64Handle.className = 'save-b64-handle';
+                saveB64Handle.textContent = '64';
+                saveB64Handle.title = 'Copy Base64 string';
+                imageItem.appendChild(saveB64Handle);
+            }
+        }
+
         function bindItemHandles(imageItem) {
             const editHandle = imageItem.querySelector('.edit-handle');
             if (editHandle && !editHandle.dataset.bound) {
@@ -763,6 +876,16 @@
                     selectImage(imageItem);
                     const imgEl = imageItem.querySelector('img');
                     openEditorWithImage(imgEl ? imgEl.src : null);
+                });
+            }
+
+            const saveB64Handle = imageItem.querySelector('.save-b64-handle');
+            if (saveB64Handle && !saveB64Handle.dataset.bound) {
+                saveB64Handle.dataset.bound = '1';
+                saveB64Handle.addEventListener('pointerdown', e => e.stopPropagation());
+                saveB64Handle.addEventListener('click', async e => {
+                    e.stopPropagation();
+                    await copyImageBase64String(imageItem);
                 });
             }
 
@@ -796,7 +919,7 @@
             } else if (!hasImages && !existingWelcome) {
                 const welcome = document.createElement('div');
                 welcome.id = 'welcome';
-                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click ✎ on an image to edit, or Ctrl+S to save as whiteboardpro.html';
+                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click ✎ to edit, 64 to copy Base64 string, or Ctrl+S to save as whiteboardpro.html';
                 whiteboardpro.appendChild(welcome);
             }
         }
@@ -874,7 +997,11 @@
 
         function handleKeyDown(e) {
             if (e.key === 'Escape' && editorOverlay.classList.contains('open')) {
-                closeEditor();
+                if (activeEditorTool === 'square') {
+                    cancelSquareMode();
+                } else {
+                    closeEditor();
+                }
                 return;
             }
             if (editorOverlay.classList.contains('open')) return;
@@ -911,7 +1038,11 @@
                 return;
             }
 
-            if (e.target.classList.contains('copy-paste-handle') || e.target.classList.contains('edit-handle')) {
+            if (
+                e.target.classList.contains('copy-paste-handle') ||
+                e.target.classList.contains('edit-handle') ||
+                e.target.classList.contains('save-b64-handle')
+            ) {
                 e.stopPropagation();
                 return;
             }
@@ -1072,12 +1203,18 @@
             editHandle.textContent = '✎';
             editHandle.title = 'Edit image';
 
+            const saveB64Handle = document.createElement('div');
+            saveB64Handle.className = 'save-b64-handle';
+            saveB64Handle.textContent = '64';
+            saveB64Handle.title = 'Copy Base64 string';
+
             imageItem.appendChild(img);
             imageItem.appendChild(resizeHandleBottomRight);
             imageItem.appendChild(resizeHandleTopLeft);
             imageItem.appendChild(deleteHandle);
             imageItem.appendChild(copyPasteHandle);
             imageItem.appendChild(editHandle);
+            imageItem.appendChild(saveB64Handle);
 
             bindItemHandles(imageItem);
             whiteboardpro.appendChild(imageItem);
@@ -1124,6 +1261,41 @@
         function deleteSelected() {
             if (selectedImage) {
                 deleteImage(selectedImage);
+            }
+        }
+
+        async function copyImageBase64String(imageItem) {
+            const imgElement = imageItem.querySelector('img');
+            const handle = imageItem.querySelector('.save-b64-handle');
+            if (!imgElement || !imgElement.src) return;
+
+            let dataUrl = imgElement.src;
+            if (!dataUrl.startsWith('data:')) {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = imgElement.naturalWidth || imgElement.width;
+                    c.height = imgElement.naturalHeight || imgElement.height;
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(imgElement, 0, 0);
+                    dataUrl = c.toDataURL('image/png');
+                } catch {
+                    // Fallback to src URL if remote image blocks CORS canvas read
+                }
+            }
+
+            try {
+                await navigator.clipboard.writeText(dataUrl);
+                if (handle) {
+                    handle.style.backgroundColor = '#27ae60';
+                    handle.textContent = '✓';
+                    setTimeout(() => {
+                        handle.style.backgroundColor = '';
+                        handle.textContent = '64';
+                    }, 1000);
+                }
+                showToast('Base64 string copied to clipboard');
+            } catch {
+                prompt('Copy Base64 string:', dataUrl);
             }
         }
 
@@ -1175,12 +1347,15 @@
         }
 
         /* =========================================================
-           BUILT-IN TINYIMG EDITOR + API KEYS (LOCALSTORAGE)
+           BUILT-IN TINYIMG EDITOR + IMAGE-TO-SQUARE + API KEYS
            ========================================================= */
 
         const inputRemoveBgKey = document.getElementById('inputRemoveBgKey');
         const inputWatermarkRemoverKey = document.getElementById('inputWatermarkRemoverKey');
         const apiStatus = document.getElementById('apiStatus');
+        const squareBox = document.getElementById('squareBox');
+        const squareZoomSlider = document.getElementById('squareZoomSlider');
+        const squareZoomValue = document.getElementById('squareZoomValue');
         const colorBox = document.getElementById('colorBox');
         const colorPreview = document.getElementById('colorPreview');
         const inputColorHex = document.getElementById('inputColorHex');
@@ -1194,7 +1369,8 @@
         const editorOverlayFile = document.getElementById('editorOverlayFile');
 
         const editableControlIds = [
-            'btnEditorApplyToBoard', 'btnEditorRemoveBg', 'btnEditorRemoveWatermark',
+            'btnEditorApplyToBoard', 'btnEditorSquareMode',
+            'btnEditorRemoveBg', 'btnEditorRemoveWatermark',
             'btnEditorFlipH', 'btnEditorFlipV', 'btnEditorRotateL', 'btnEditorRotateR',
             'btnEditorCrop', 'btnEditorMergeH', 'btnEditorMergeV', 'btnEditorPasteOverlay',
             'btnDrawRectFill', 'btnDrawRectStroke', 'btnDrawCircleFill', 'btnDrawCircleStroke',
@@ -1232,6 +1408,28 @@
             document.getElementById('btnEditorUndo').addEventListener('click', editorUndo);
             document.getElementById('btnEditorRedo').addEventListener('click', editorRedo);
             document.getElementById('btnEditorApplyToBoard').addEventListener('click', applyEditorToWhiteboard);
+
+            // Image-to-Square (256x256) controls
+            document.getElementById('btnEditorSquareMode').addEventListener('click', enterSquareMode);
+            document.getElementById('btnSquareApply').addEventListener('click', commitSquareMode);
+            document.getElementById('btnSquareCancel').addEventListener('click', cancelSquareMode);
+            squareZoomSlider.addEventListener('input', () => {
+                if (activeEditorTool !== 'square' || !squareSourceImg) return;
+                const newZoom = Math.max(SQUARE_MIN_ZOOM, Math.min(SQUARE_MAX_ZOOM, parseFloat(squareZoomSlider.value)));
+                if (Math.abs(newZoom - squareZoom) < 1e-6) return;
+
+                const cx = SQUARE_SIZE / 2;
+                const cy = SQUARE_SIZE / 2;
+                const imgXAtCenter = (cx - squareOffsetX) / (squareBaseScale * squareZoom);
+                const imgYAtCenter = (cy - squareOffsetY) / (squareBaseScale * squareZoom);
+
+                squareZoom = newZoom;
+                squareOffsetX = cx - imgXAtCenter * squareBaseScale * squareZoom;
+                squareOffsetY = cy - imgYAtCenter * squareBaseScale * squareZoom;
+
+                updateSquareZoomUI();
+                drawSquarePreview(true);
+            });
 
             document.getElementById('btnEditorRemoveBg').addEventListener('click', runRemoveBg);
             document.getElementById('btnEditorRemoveWatermark').addEventListener('click', runWatermarkRemover);
@@ -1316,6 +1514,7 @@
             editorCanvas.addEventListener('pointerdown', onEditorPointerDown);
             editorCanvas.addEventListener('pointermove', onEditorPointerMove);
             window.addEventListener('pointerup', onEditorPointerUp);
+            editorCanvas.addEventListener('wheel', onEditorWheel, { passive: false });
 
             setEditorControlsEnabled(false);
         }
@@ -1365,6 +1564,9 @@
         }
 
         function closeEditor() {
+            if (activeEditorTool === 'square') {
+                cancelSquareMode();
+            }
             clearActiveTool();
             editorOverlay.classList.remove('open');
             editorOverlay.setAttribute('aria-hidden', 'true');
@@ -1391,6 +1593,9 @@
 
         function toggleEditorTool(toolName, btnId) {
             if (!hasEditorImage) return;
+            if (activeEditorTool === 'square') {
+                cancelSquareMode();
+            }
             const wasSame = activeEditorTool === toolName;
             clearActiveTool();
             if (!wasSame) {
@@ -1410,8 +1615,117 @@
             activeEditorTool = null;
             isPointerDownEditor = false;
             editorSnapshotBeforeStroke = null;
+            squareSourceImg = null;
             document.querySelectorAll('.editor-sidebar button.selected').forEach(b => b.classList.remove('selected'));
             colorBox.classList.add('disabled');
+            squareBox.classList.add('disabled');
+            editorCanvas.style.cursor = 'crosshair';
+        }
+
+        /* ---------- Image-to-Square (256x256) Functions ---------- */
+        function squareScaledSize() {
+            if (!squareSourceImg) return { w: 0, h: 0 };
+            return {
+                w: squareSourceImg.naturalWidth * squareBaseScale * squareZoom,
+                h: squareSourceImg.naturalHeight * squareBaseScale * squareZoom
+            };
+        }
+
+        function isSquareCovering() {
+            const { w, h } = squareScaledSize();
+            return w >= SQUARE_SIZE - 0.5 && h >= SQUARE_SIZE - 0.5;
+        }
+
+        function clampSquareOffset() {
+            if (!squareSourceImg) return;
+            const { w, h } = squareScaledSize();
+            if (w <= SQUARE_SIZE) {
+                squareOffsetX = (SQUARE_SIZE - w) / 2;
+            } else {
+                squareOffsetX = Math.min(0, Math.max(SQUARE_SIZE - w, squareOffsetX));
+            }
+            if (h <= SQUARE_SIZE) {
+                squareOffsetY = (SQUARE_SIZE - h) / 2;
+            } else {
+                squareOffsetY = Math.min(0, Math.max(SQUARE_SIZE - h, squareOffsetY));
+            }
+        }
+
+        function updateSquareZoomUI() {
+            squareZoomSlider.value = squareZoom;
+            squareZoomValue.textContent = Math.round(squareZoom * 100) + '%';
+        }
+
+        function drawSquarePreview(showGuideBorder) {
+            if (!squareSourceImg) return;
+            editorCanvas.width = SQUARE_SIZE;
+            editorCanvas.height = SQUARE_SIZE;
+            editorCtx.clearRect(0, 0, SQUARE_SIZE, SQUARE_SIZE);
+
+            const { w, h } = squareScaledSize();
+            clampSquareOffset();
+
+            editorCanvas.style.cursor = isSquareCovering() ? 'grab' : 'default';
+            editorCtx.imageSmoothingEnabled = true;
+            editorCtx.imageSmoothingQuality = 'high';
+            editorCtx.drawImage(squareSourceImg, squareOffsetX, squareOffsetY, w, h);
+
+            if (showGuideBorder && !isSquareCovering()) {
+                editorCtx.save();
+                editorCtx.strokeStyle = 'rgba(9, 105, 218, 0.55)';
+                editorCtx.lineWidth = 2;
+                editorCtx.strokeRect(1, 1, SQUARE_SIZE - 2, SQUARE_SIZE - 2);
+                editorCtx.restore();
+            }
+        }
+
+        function enterSquareMode() {
+            if (!hasEditorImage) return;
+            if (activeEditorTool === 'square') {
+                cancelSquareMode();
+                return;
+            }
+            clearActiveTool();
+
+            const snapDataUrl = editorCanvas.toDataURL('image/png');
+            const srcImg = new Image();
+            srcImg.onload = () => {
+                squareSourceImg = srcImg;
+                activeEditorTool = 'square';
+                document.getElementById('btnEditorSquareMode').classList.add('selected');
+                squareBox.classList.remove('disabled');
+
+                squareZoom = 1;
+                squareBaseScale = Math.max(SQUARE_SIZE / srcImg.naturalWidth, SQUARE_SIZE / srcImg.naturalHeight);
+                const { w, h } = squareScaledSize();
+                squareOffsetX = (SQUARE_SIZE - w) / 2;
+                squareOffsetY = (SQUARE_SIZE - h) / 2;
+
+                updateSquareZoomUI();
+                drawSquarePreview(true);
+                editorHint.textContent = 'Square 256×256 mode: Drag image to reposition · Scroll wheel or slider to zoom · Click "Commit 256²"';
+            };
+            srcImg.src = snapDataUrl;
+        }
+
+        function commitSquareMode() {
+            if (activeEditorTool !== 'square' || !squareSourceImg) return;
+            // Render cleanly without guide border
+            drawSquarePreview(false);
+            clearActiveTool();
+            syncResizeInputs();
+            pushUndoSnapshot();
+            editorHint.textContent = 'Cropped to 256×256 square! Click "Apply to Whiteboard" or download.';
+            showToast('Cropped to 256×256 square');
+        }
+
+        function cancelSquareMode() {
+            if (activeEditorTool !== 'square') return;
+            clearActiveTool();
+            if (undoStack.length > 0) {
+                restoreSnapshot(undoStack[undoStack.length - 1]);
+            }
+            editorHint.textContent = 'Square crop cancelled.';
         }
 
         function loadImageIntoEditor(src) {
@@ -1483,6 +1797,7 @@
         }
 
         function editorUndo() {
+            if (activeEditorTool === 'square') cancelSquareMode();
             if (undoStack.length <= 1) return;
             const current = undoStack.pop();
             redoStack.push(current);
@@ -1490,6 +1805,7 @@
         }
 
         function editorRedo() {
+            if (activeEditorTool === 'square') cancelSquareMode();
             if (redoStack.length === 0) return;
             const next = redoStack.pop();
             undoStack.push(next);
@@ -1503,6 +1819,7 @@
 
         function flipEditorCanvas(horiz, vert) {
             if (!hasEditorImage) return;
+            if (activeEditorTool === 'square') cancelSquareMode();
             const temp = document.createElement('canvas');
             temp.width = editorCanvas.width;
             temp.height = editorCanvas.height;
@@ -1520,6 +1837,7 @@
 
         function rotateEditorCanvas(deg) {
             if (!hasEditorImage) return;
+            if (activeEditorTool === 'square') cancelSquareMode();
             const rad = (deg * Math.PI) / 180;
             const swap = Math.abs(deg) % 180 === 90;
             const nextW = swap ? editorCanvas.height : editorCanvas.width;
@@ -1543,6 +1861,7 @@
 
         function applyEditorResize() {
             if (!hasEditorImage) return;
+            if (activeEditorTool === 'square') cancelSquareMode();
             const w = parseInt(inputResizeW.value, 10);
             const h = parseInt(inputResizeH.value, 10);
             if (!w || !h || w < 1 || h < 1) return;
@@ -1563,6 +1882,7 @@
         }
 
         function mergeImageIntoEditor(src, dir) {
+            if (activeEditorTool === 'square') cancelSquareMode();
             const addImg = new Image();
             addImg.onload = () => {
                 const w1 = editorCanvas.width;
@@ -1592,6 +1912,7 @@
         }
 
         function overlayImageOnEditor(src) {
+            if (activeEditorTool === 'square') cancelSquareMode();
             const ovImg = new Image();
             ovImg.onload = () => {
                 const w = Math.min(editorCanvas.width, ovImg.naturalWidth || ovImg.width);
@@ -1614,20 +1935,52 @@
 
         function onEditorPointerDown(e) {
             if (!hasEditorImage || !activeEditorTool) return;
+
+            if (activeEditorTool === 'square') {
+                if (!squareSourceImg || !isSquareCovering()) return;
+                e.preventDefault();
+                isPointerDownEditor = true;
+                editorCanvas.style.cursor = 'grabbing';
+                const pt = getCanvasCoords(e);
+                squareDragStart = { x: pt.x, y: pt.y };
+                squareDragStartOffset = { x: squareOffsetX, y: squareOffsetY };
+                return;
+            }
+
             isPointerDownEditor = true;
             editorStartPt = getCanvasCoords(e);
             editorSnapshotBeforeStroke = editorCtx.getImageData(0, 0, editorCanvas.width, editorCanvas.height);
         }
 
         function onEditorPointerMove(e) {
-            if (!isPointerDownEditor || !activeEditorTool || !editorSnapshotBeforeStroke) return;
+            if (!isPointerDownEditor || !activeEditorTool) return;
+
+            if (activeEditorTool === 'square') {
+                if (!squareSourceImg) return;
+                e.preventDefault();
+                const pt = getCanvasCoords(e);
+                squareOffsetX = squareDragStartOffset.x + (pt.x - squareDragStart.x);
+                squareOffsetY = squareDragStartOffset.y + (pt.y - squareDragStart.y);
+                drawSquarePreview(true);
+                return;
+            }
+
+            if (!editorSnapshotBeforeStroke) return;
             const pt = getCanvasCoords(e);
             editorCtx.putImageData(editorSnapshotBeforeStroke, 0, 0);
             drawToolPreview(editorStartPt.x, editorStartPt.y, pt.x, pt.y, true);
         }
 
         function onEditorPointerUp(e) {
-            if (!isPointerDownEditor || !activeEditorTool || !editorSnapshotBeforeStroke) return;
+            if (!isPointerDownEditor || !activeEditorTool) return;
+
+            if (activeEditorTool === 'square') {
+                isPointerDownEditor = false;
+                editorCanvas.style.cursor = isSquareCovering() ? 'grab' : 'default';
+                return;
+            }
+
+            if (!editorSnapshotBeforeStroke) return;
             const pt = getCanvasCoords(e);
             isPointerDownEditor = false;
             editorCtx.putImageData(editorSnapshotBeforeStroke, 0, 0);
@@ -1651,6 +2004,26 @@
                 pushUndoSnapshot();
             }
             editorSnapshotBeforeStroke = null;
+        }
+
+        function onEditorWheel(e) {
+            if (activeEditorTool !== 'square' || !squareSourceImg) return;
+            e.preventDefault();
+
+            const pt = getCanvasCoords(e);
+            const factor = Math.exp(-e.deltaY * 0.0015);
+            const newZoom = Math.max(SQUARE_MIN_ZOOM, Math.min(SQUARE_MAX_ZOOM, squareZoom * factor));
+            if (Math.abs(newZoom - squareZoom) < 1e-4) return;
+
+            const imgXAtCursor = (pt.x - squareOffsetX) / (squareBaseScale * squareZoom);
+            const imgYAtCursor = (pt.y - squareOffsetY) / (squareBaseScale * squareZoom);
+
+            squareZoom = newZoom;
+            squareOffsetX = pt.x - imgXAtCursor * squareBaseScale * squareZoom;
+            squareOffsetY = pt.y - imgYAtCursor * squareBaseScale * squareZoom;
+
+            updateSquareZoomUI();
+            drawSquarePreview(true);
         }
 
         function drawToolPreview(x1, y1, x2, y2, isPreview) {
@@ -1704,6 +2077,7 @@
         }
 
         async function runRemoveBg() {
+            if (activeEditorTool === 'square') cancelSquareMode();
             const apiKey = (inputRemoveBgKey.value || localStorage.getItem(STORAGE_KEY_REMOVEBG) || '').trim();
             if (!apiKey) {
                 setApiStatus('Enter your remove.bg API key first.', 'err');
@@ -1746,6 +2120,7 @@
         }
 
         async function runWatermarkRemover() {
+            if (activeEditorTool === 'square') cancelSquareMode();
             const apiKey = (inputWatermarkRemoverKey.value || localStorage.getItem(STORAGE_KEY_WATERMARK) || '').trim();
             if (!apiKey) {
                 setApiStatus('Enter your watermarkremover.io API key first.', 'err');
@@ -1799,6 +2174,9 @@
 
         function applyEditorToWhiteboard() {
             if (!hasEditorImage) return;
+            if (activeEditorTool === 'square' && squareSourceImg) {
+                commitSquareMode();
+            }
             const dataUrl = editorCanvas.toDataURL('image/png');
             const centerX = window.innerWidth / 2;
             const centerY = window.innerHeight / 2;
@@ -1826,6 +2204,9 @@
 
         async function downloadEditorFormat(mimeType, ext) {
             if (!hasEditorImage) return;
+            if (activeEditorTool === 'square' && squareSourceImg) {
+                commitSquareMode();
+            }
             const blob = await canvasToBlob(mimeType);
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -1837,6 +2218,9 @@
 
         async function copyEditorBase64(mimeType) {
             if (!hasEditorImage) return;
+            if (activeEditorTool === 'square' && squareSourceImg) {
+                commitSquareMode();
+            }
             const dataUrl = editorCanvas.toDataURL(mimeType, 0.92);
             try {
                 await navigator.clipboard.writeText(dataUrl);
