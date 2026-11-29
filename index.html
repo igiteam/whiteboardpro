@@ -90,26 +90,6 @@
             background: #1a7f37;
         }
 
-        #board-status {
-            max-width: 260px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            font-size: 11px;
-            color: #57606a;
-            padding: 0 2px;
-        }
-
-        #board-status.error {
-            color: #cf222e;
-            font-weight: 600;
-        }
-
-        #board-status.ok {
-            color: #1a7f37;
-            font-weight: 600;
-        }
-
         #whiteboardpro {
             width: 100%;
             height: 100%;
@@ -696,7 +676,6 @@
 
 <body>
     <div id="board-topbar" aria-label="Whiteboard JSON persistence">
-        <span id="board-status"></span>
         <button id="btnShareBoard" class="share-btn" type="button">Share</button>
         <button id="btnExportBoardJson" type="button">💾</button>
         <button id="btnImportBoardJson" type="button">📎</button>
@@ -838,7 +817,6 @@
 
         const whiteboardpro = document.getElementById('whiteboardpro');
         const hiddenFileInput = document.getElementById('hiddenFileInput');
-        const boardStatus = document.getElementById('board-status');
         const btnShareBoard = document.getElementById('btnShareBoard');
         const btnExportBoardJson = document.getElementById('btnExportBoardJson');
         const btnImportBoardJson = document.getElementById('btnImportBoardJson');
@@ -884,12 +862,6 @@
         let squareOffsetY = 0;
         let squareDragStart = { x: 0, y: 0 };
         let squareDragStartOffset = { x: 0, y: 0 };
-
-        function setBoardStatus(msg, mode = '') {
-            //dont use this, just take the space for no reason
-            // boardStatus.textContent = msg;
-            // boardStatus.className = mode ? mode : '';
-        }
 
         function sanitizeItemId(raw) {
             if (!raw || typeof raw !== 'string') return '';
@@ -1084,7 +1056,6 @@
 
         async function saveWhiteboardToRepo() {
             btnShareBoard.disabled = true;
-            setBoardStatus('Saving JSON...', '');
             showToast('Saving whiteboard JSON...');
 
             try {
@@ -1116,18 +1087,14 @@
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     try {
                         await navigator.clipboard.writeText(shareUrl);
-                        setBoardStatus(`Saved (${createdId}) · Link copied`, 'ok');
                         showToast(`Saved ${createdId}.json — share link copied`);
                     } catch {
-                        setBoardStatus(`Saved (${createdId})`, 'ok');
                         showToast(`Saved ${createdId}.json`);
                     }
                 } else {
-                    setBoardStatus(`Saved (${createdId})`, 'ok');
                     showToast(`Saved ${createdId}.json`);
                 }
             } catch (err) {
-                setBoardStatus(`Save failed: ${err.message}`, 'error');
                 showToast(`Save failed: ${err.message}`);
             } finally {
                 btnShareBoard.disabled = false;
@@ -1138,7 +1105,6 @@
             const cleanId = sanitizeItemId(itemId);
             if (!cleanId) return;
             currentBoardId = cleanId;
-            setBoardStatus(`Loading ${cleanId}...`, '');
 
             try {
                 const res = await fetch(`${API_ENDPOINT}?item_id=${encodeURIComponent(cleanId)}&_=${Date.now()}`, {
@@ -1149,11 +1115,9 @@
                     throw new Error(payload.error || `HTTP ${res.status}`);
                 }
                 loadWhiteboardData(payload.data);
-                setBoardStatus(`Loaded ${cleanId}`, 'ok');
                 showToast(`Loaded whiteboard ${cleanId}`);
             } catch (err) {
-                setBoardStatus(`Load failed: ${err.message}`, 'error');
-                showToast(`Could not load "${cleanId}"`);
+                showToast(`Could not load "${cleanId}": ${err.message}`);
             }
         }
 
@@ -1180,10 +1144,8 @@
                 reader.onload = evt => {
                     try {
                         loadWhiteboardData(String(evt.target.result));
-                        setBoardStatus(`Imported ${file.name}`, 'ok');
                         showToast(`Loaded ${file.name}`);
                     } catch {
-                        setBoardStatus('Invalid JSON file', 'error');
                         showToast('Invalid JSON file');
                     }
                 };
@@ -1345,7 +1307,6 @@
                 const text = await jsonFile.text();
                 try {
                     loadWhiteboardData(text);
-                    setBoardStatus(`Loaded ${jsonFile.name}`, 'ok');
                     showToast(`Loaded ${jsonFile.name}`);
                 } catch {
                     showToast('Invalid JSON file');
