@@ -41,6 +41,75 @@
             font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
 
+        /* Top bar for saving/loading whiteboard JSON via /api/file */
+        #board-topbar {
+            position: fixed;
+            top: 8px;
+            right: 10px;
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            padding: 4px 6px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+            font-size: 12px;
+        }
+
+        #board-topbar button {
+            padding: 3px 8px;
+            border: 1px solid #8c959f;
+            border-radius: 4px;
+            background: #f6f8fa;
+            color: #1f2328;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        #board-topbar button:hover:not(:disabled) {
+            background: #eaeef2;
+        }
+
+        #board-topbar button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #board-topbar button.share-btn {
+            background: #1f883d;
+            border-color: #1a7f37;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        #board-topbar button.share-btn:hover:not(:disabled) {
+            background: #1a7f37;
+        }
+
+        #board-status {
+            max-width: 260px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 11px;
+            color: #57606a;
+            padding: 0 2px;
+        }
+
+        #board-status.error {
+            color: #cf222e;
+            font-weight: 600;
+        }
+
+        #board-status.ok {
+            color: #1a7f37;
+            font-weight: 600;
+        }
+
         #whiteboardpro {
             width: 100%;
             height: 100%;
@@ -627,6 +696,14 @@
 </head>
 
 <body>
+    <div id="board-topbar" aria-label="Whiteboard JSON persistence">
+        <span id="board-status">Ready</span>
+        <button id="btnShareBoard" class="share-btn" type="button">Save / Share JSON</button>
+        <button id="btnExportBoardJson" type="button">Export JSON</button>
+        <button id="btnImportBoardJson" type="button">Load JSON</button>
+        <input id="boardJsonInput" class="hidden-input" type="file" accept=".json,application/json">
+    </div>
+
     <div id="whiteboardpro" tabindex="0"></div>
 
     <!-- Built-in Image Editor Overlay -->
@@ -758,9 +835,15 @@
     <script>
         const STORAGE_KEY_REMOVEBG = 'whiteboardpro_removebg_key';
         const STORAGE_KEY_WATERMARK = 'whiteboardpro_watermarkremover_key';
+        const API_ENDPOINT = '/api/file';
 
         const whiteboardpro = document.getElementById('whiteboardpro');
         const hiddenFileInput = document.getElementById('hiddenFileInput');
+        const boardStatus = document.getElementById('board-status');
+        const btnShareBoard = document.getElementById('btnShareBoard');
+        const btnExportBoardJson = document.getElementById('btnExportBoardJson');
+        const btnImportBoardJson = document.getElementById('btnImportBoardJson');
+        const boardJsonInput = document.getElementById('boardJsonInput');
 
         // Whiteboard state
         let selectedImage = null;
@@ -772,6 +855,7 @@
         let dragOffset = { x: 0, y: 0 };
         let startSize = { width: 0, height: 0 };
         let startPos = { x: 0, y: 0 };
+        let currentBoardId = null;
 
         // Editor state
         const editorOverlay = document.getElementById('editorOverlay');
@@ -802,9 +886,317 @@
         let squareDragStart = { x: 0, y: 0 };
         let squareDragStartOffset = { x: 0, y: 0 };
 
+        function setBoardStatus(msg, mode = '') {
+            boardStatus.textContent = msg;
+            boardStatus.className = mode ? mode : '';
+        }
+
+        function sanitizeItemId(raw) {
+            if (!raw || typeof raw !== 'string') return '';
+            return raw
+                .trim()
+                .replace(/\.json$/i, '')
+                .replace(/^\/+|\/+$/g, '')
+                .replace(/[^a-zA-Z0-9._-]/g, '-');
+        }
+
+        function getBoardIdFromLocation() {
+            const params = new URLSearchParams(window.location.search || '');
+            const queryId = sanitizeItemId(params.get('item_id') || params.get('id') || '');
+            if (queryId) return queryId;
+
+            const rawPath = decodeURIComponent(window.location.pathname || '/').replace(/^\/+|\/+$/g, '');
+            if (!rawPath || rawPath === 'index.html') return null;
+            const stripped = rawPath.startsWith('files/') ? rawPath.slice('files/'.length) : rawPath;
+            return sanitizeItemId(stripped) || null;
+        }
+
+        function buildImageItemElement(src, opts = {}) {
+            const imageItem = document.createElement('div');
+            imageItem.className = 'image-item';
+            if (opts.id) imageItem.dataset.id = opts.id;
+
+            const whiteboardproRect = whiteboardpro.getBoundingClientRect();
+            const defaultWidth = Math.min(Math.max(50, whiteboardproRect.width * 0.45 || 300), 500);
+
+            const width = Number.isFinite(opts.width) && opts.width >= 50 ? opts.width : defaultWidth;
+            const aspect = Number.isFinite(opts.aspectRatio) && opts.aspectRatio > 0 ? opts.aspectRatio : 1;
+            const height = Number.isFinite(opts.height) && opts.height >= 50 ? opts.height : (width / aspect);
+
+            let left = Number.isFinite(opts.x)
+                ? opts.x
+                : ((typeof opts.clientX === 'number' ? opts.clientX - whiteboardproRect.left - width / 2 : 20));
+            let top = Number.isFinite(opts.y)
+                ? opts.y
+                : ((typeof opts.clientY === 'number' ? opts.clientY - whiteboardproRect.top - height / 2 : 20));
+
+            const maxLeft = Math.max(0, whiteboardproRect.width - width);
+            const maxTop = Math.max(0, whiteboardproRect.height - height);
+            left = Math.max(0, Math.min(left, maxLeft));
+            top = Math.max(0, Math.min(top, maxTop));
+
+            imageItem.style.left = `${left}px`;
+            imageItem.style.top = `${top}px`;
+            imageItem.style.width = `${width}px`;
+            imageItem.style.height = `${height}px`;
+            imageItem.dataset.aspectRatio = String(aspect);
+            if (Number.isFinite(opts.z)) {
+                imageItem.style.zIndex = String(opts.z);
+            }
+
+            const img = document.createElement('img');
+            img.src = src;
+
+            img.onload = function () {
+                const ratioVal = (img.naturalWidth && img.naturalHeight)
+                    ? img.naturalWidth / img.naturalHeight
+                    : aspect;
+                imageItem.dataset.aspectRatio = String(ratioVal);
+
+                if (!Number.isFinite(opts.height)) {
+                    const currentW = parseFloat(imageItem.style.width) || width;
+                    const nextH = currentW / ratioVal;
+                    imageItem.style.height = `${nextH}px`;
+
+                    if (!Number.isFinite(opts.y) && typeof opts.clientY === 'number') {
+                        const centeredTop = opts.clientY - whiteboardproRect.top - (nextH / 2);
+                        const clampedTop = Math.max(0, Math.min(centeredTop, Math.max(0, whiteboardproRect.height - nextH)));
+                        imageItem.style.top = `${clampedTop}px`;
+                    }
+                }
+            };
+
+            const resizeHandleBottomRight = document.createElement('div');
+            resizeHandleBottomRight.className = 'resize-handle bottom-right';
+
+            const resizeHandleTopLeft = document.createElement('div');
+            resizeHandleTopLeft.className = 'resize-handle top-left';
+
+            const deleteHandle = document.createElement('div');
+            deleteHandle.className = 'delete-handle';
+            deleteHandle.textContent = '×';
+            deleteHandle.title = 'Remove image';
+
+            const copyPasteHandle = document.createElement('div');
+            copyPasteHandle.className = 'copy-paste-handle';
+            copyPasteHandle.textContent = '📋';
+            copyPasteHandle.title = 'Copy image to clipboard';
+
+            const editHandle = document.createElement('div');
+            editHandle.className = 'edit-handle';
+            editHandle.textContent = '✎';
+            editHandle.title = 'Edit image';
+
+            const saveB64Handle = document.createElement('div');
+            saveB64Handle.className = 'save-b64-handle';
+            saveB64Handle.textContent = '64';
+            saveB64Handle.title = 'Copy Base64 string';
+
+            imageItem.appendChild(img);
+            imageItem.appendChild(resizeHandleBottomRight);
+            imageItem.appendChild(resizeHandleTopLeft);
+            imageItem.appendChild(deleteHandle);
+            imageItem.appendChild(copyPasteHandle);
+            imageItem.appendChild(editHandle);
+            imageItem.appendChild(saveB64Handle);
+
+            bindItemHandles(imageItem);
+            return imageItem;
+        }
+
+        function imageToDataUrl(imgElement) {
+            const rawSrc = (imgElement && imgElement.src) || '';
+            if (!rawSrc) return '';
+            if (rawSrc.startsWith('data:')) return rawSrc;
+
+            try {
+                const c = document.createElement('canvas');
+                c.width = imgElement.naturalWidth || imgElement.width || 1;
+                c.height = imgElement.naturalHeight || imgElement.height || 1;
+                const ctx = c.getContext('2d');
+                ctx.drawImage(imgElement, 0, 0);
+                return c.toDataURL('image/png');
+            } catch {
+                return rawSrc;
+            }
+        }
+
+        function buildWhiteboardPayload() {
+            const nodes = Array.from(whiteboardpro.querySelectorAll('.image-item'));
+            const items = nodes.map((el, idx) => {
+                const imgEl = el.querySelector('img');
+                const zVal = parseInt(window.getComputedStyle(el).zIndex, 10);
+                return {
+                    id: el.dataset.id || `img-${idx + 1}`,
+                    type: 'image',
+                    src: imageToDataUrl(imgEl),
+                    x: Math.round(parseFloat(el.style.left) || 0),
+                    y: Math.round(parseFloat(el.style.top) || 0),
+                    width: Math.round(el.offsetWidth || parseFloat(el.style.width) || 200),
+                    height: Math.round(el.offsetHeight || parseFloat(el.style.height) || 200),
+                    aspectRatio: parseFloat(el.dataset.aspectRatio) || 1,
+                    z: Number.isFinite(zVal) ? zVal : idx + 1
+                };
+            });
+
+            return {
+                version: 1,
+                app: 'whiteboardpro',
+                savedAt: new Date().toISOString(),
+                items
+            };
+        }
+
+        function serializeWhiteboardPayload() {
+            return JSON.stringify(buildWhiteboardPayload(), null, 2);
+        }
+
+        function clearWhiteboardItems() {
+            whiteboardpro.querySelectorAll('.image-item').forEach(el => el.remove());
+            selectedImage = null;
+            updateWelcomeMessage();
+        }
+
+        function loadWhiteboardData(rawData) {
+            const parsed = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
+            const list = Array.isArray(parsed)
+                ? parsed
+                : (parsed && Array.isArray(parsed.items) ? parsed.items : []);
+
+            clearWhiteboardItems();
+
+            list.forEach((entry, idx) => {
+                if (!entry || !entry.src) return;
+                const itemEl = buildImageItemElement(entry.src, {
+                    id: entry.id || `img-${idx + 1}`,
+                    x: entry.x,
+                    y: entry.y,
+                    width: entry.width,
+                    height: entry.height,
+                    aspectRatio: entry.aspectRatio,
+                    z: entry.z
+                });
+                whiteboardpro.appendChild(itemEl);
+            });
+
+            updateWelcomeMessage();
+        }
+
+        async function saveWhiteboardToRepo() {
+            btnShareBoard.disabled = true;
+            setBoardStatus('Saving JSON...', '');
+            showToast('Saving whiteboard JSON...');
+
+            try {
+                const res = await fetch(API_ENDPOINT, {
+                    method: 'POST',
+                    cache: 'no-store',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        data: buildWhiteboardPayload()
+                    })
+                });
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(payload.error || `HTTP ${res.status}`);
+                }
+
+                const createdId = sanitizeItemId(payload.itemId || '');
+                if (!createdId) {
+                    throw new Error('Server did not return a valid itemId');
+                }
+
+                currentBoardId = createdId;
+                const shareUrl = `${window.location.origin}/${encodeURIComponent(createdId)}`;
+                const targetPath = `/${encodeURIComponent(createdId)}`;
+                if (window.location.pathname !== targetPath) {
+                    window.history.pushState({ itemId: createdId }, '', targetPath);
+                }
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    try {
+                        await navigator.clipboard.writeText(shareUrl);
+                        setBoardStatus(`Saved (${createdId}) · Link copied`, 'ok');
+                        showToast(`Saved ${createdId}.json — share link copied`);
+                    } catch {
+                        setBoardStatus(`Saved (${createdId})`, 'ok');
+                        showToast(`Saved ${createdId}.json`);
+                    }
+                } else {
+                    setBoardStatus(`Saved (${createdId})`, 'ok');
+                    showToast(`Saved ${createdId}.json`);
+                }
+            } catch (err) {
+                setBoardStatus(`Save failed: ${err.message}`, 'error');
+                showToast(`Save failed: ${err.message}`);
+            } finally {
+                btnShareBoard.disabled = false;
+            }
+        }
+
+        async function loadWhiteboardFromRepo(itemId) {
+            const cleanId = sanitizeItemId(itemId);
+            if (!cleanId) return;
+            currentBoardId = cleanId;
+            setBoardStatus(`Loading ${cleanId}...`, '');
+
+            try {
+                const res = await fetch(`${API_ENDPOINT}?item_id=${encodeURIComponent(cleanId)}&_=${Date.now()}`, {
+                    cache: 'no-store'
+                });
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(payload.error || `HTTP ${res.status}`);
+                }
+                loadWhiteboardData(payload.data);
+                setBoardStatus(`Loaded ${cleanId}`, 'ok');
+                showToast(`Loaded whiteboard ${cleanId}`);
+            } catch (err) {
+                setBoardStatus(`Load failed: ${err.message}`, 'error');
+                showToast(`Could not load "${cleanId}"`);
+            }
+        }
+
         function initwhiteboardpro() {
             hydrateExistingItems();
             updateWelcomeMessage();
+
+            btnShareBoard.addEventListener('click', saveWhiteboardToRepo);
+            btnExportBoardJson.addEventListener('click', () => {
+                const blob = new Blob([serializeWhiteboardPayload()], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${currentBoardId || 'whiteboardpro'}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 3000);
+                showToast('Exported whiteboard JSON');
+            });
+            btnImportBoardJson.addEventListener('click', () => boardJsonInput.click());
+            boardJsonInput.addEventListener('change', e => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = evt => {
+                    try {
+                        loadWhiteboardData(String(evt.target.result));
+                        setBoardStatus(`Imported ${file.name}`, 'ok');
+                        showToast(`Loaded ${file.name}`);
+                    } catch {
+                        setBoardStatus('Invalid JSON file', 'error');
+                        showToast('Invalid JSON file');
+                    }
+                };
+                reader.readAsText(file);
+                boardJsonInput.value = '';
+            });
+
+            window.addEventListener('popstate', () => {
+                const id = getBoardIdFromLocation();
+                if (id && id !== currentBoardId) {
+                    loadWhiteboardFromRepo(id);
+                }
+            });
 
             whiteboardpro.addEventListener('dragover', handleDragOver);
             whiteboardpro.addEventListener('dragleave', handleDragLeave);
@@ -822,6 +1214,11 @@
 
             initEditor();
             whiteboardpro.focus();
+
+            const initialBoardId = getBoardIdFromLocation();
+            if (initialBoardId) {
+                loadWhiteboardFromRepo(initialBoardId);
+            }
         }
 
         function hydrateExistingItems() {
@@ -919,7 +1316,7 @@
             } else if (!hasImages && !existingWelcome) {
                 const welcome = document.createElement('div');
                 welcome.id = 'welcome';
-                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click ✎ to edit, 64 to copy Base64 string, or Ctrl+S to save as whiteboardpro.html';
+                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click ✎ to edit, 64 to copy Base64, or "Save / Share JSON"';
                 whiteboardpro.appendChild(welcome);
             }
         }
@@ -941,6 +1338,19 @@
             whiteboardpro.classList.remove('drag-active');
 
             const files = Array.from(e.dataTransfer.files || []);
+            const jsonFile = files.find(f => f.name.toLowerCase().endsWith('.json') || f.type === 'application/json');
+            if (jsonFile) {
+                const text = await jsonFile.text();
+                try {
+                    loadWhiteboardData(text);
+                    setBoardStatus(`Loaded ${jsonFile.name}`, 'ok');
+                    showToast(`Loaded ${jsonFile.name}`);
+                } catch {
+                    showToast('Invalid JSON file');
+                }
+                return;
+            }
+
             const imageFiles = files.filter(file => file.type.startsWith('image/'));
 
             if (imageFiles.length > 0) {
@@ -1029,6 +1439,7 @@
 
         function handlePointerDown(e) {
             if (editorOverlay.contains(e.target)) return;
+            if (e.target.closest('#board-topbar')) return;
             if (e.button !== undefined && e.button !== 0) return;
 
             if (e.target.classList.contains('delete-handle')) {
@@ -1145,78 +1556,10 @@
         }
 
         function addImageTowhiteboardpro(src, x, y) {
-            const imageItem = document.createElement('div');
-            imageItem.className = 'image-item';
-
-            const whiteboardproRect = whiteboardpro.getBoundingClientRect();
-            const imageWidth = Math.min(whiteboardproRect.width * 0.45, 500);
-
-            const posX = x - whiteboardproRect.left - (imageWidth / 2);
-            const posY = y - whiteboardproRect.top - (imageWidth / 2);
-
-            imageItem.style.left = `${Math.max(10, Math.min(posX, Math.max(10, whiteboardproRect.width - imageWidth - 10)))}px`;
-            imageItem.style.top = `${Math.max(10, Math.min(posY, Math.max(10, whiteboardproRect.height - imageWidth - 10)))}px`;
-            imageItem.style.width = `${imageWidth}px`;
-            imageItem.style.height = `${imageWidth}px`;
-
-            const img = document.createElement('img');
-            img.src = src;
-
-            img.onload = function () {
-                const ratioVal = (img.naturalWidth && img.naturalHeight)
-                    ? img.naturalWidth / img.naturalHeight
-                    : 1;
-                imageItem.dataset.aspectRatio = ratioVal;
-
-                const newHeight = imageWidth / ratioVal;
-                imageItem.style.height = `${newHeight}px`;
-
-                const centeredTop = y - whiteboardproRect.top - (newHeight / 2);
-                const maxTop = Math.max(10, whiteboardproRect.height - newHeight - 10);
-                imageItem.style.top = `${Math.max(10, Math.min(centeredTop, maxTop))}px`;
-
-                const currentLeft = parseFloat(imageItem.style.left) || 10;
-                const maxLeft = Math.max(10, whiteboardproRect.width - imageWidth - 10);
-                if (currentLeft > maxLeft) {
-                    imageItem.style.left = `${maxLeft}px`;
-                }
-            };
-
-            const resizeHandleBottomRight = document.createElement('div');
-            resizeHandleBottomRight.className = 'resize-handle bottom-right';
-
-            const resizeHandleTopLeft = document.createElement('div');
-            resizeHandleTopLeft.className = 'resize-handle top-left';
-
-            const deleteHandle = document.createElement('div');
-            deleteHandle.className = 'delete-handle';
-            deleteHandle.textContent = '×';
-            deleteHandle.title = 'Remove image';
-
-            const copyPasteHandle = document.createElement('div');
-            copyPasteHandle.className = 'copy-paste-handle';
-            copyPasteHandle.textContent = '📋';
-            copyPasteHandle.title = 'Copy image to clipboard';
-
-            const editHandle = document.createElement('div');
-            editHandle.className = 'edit-handle';
-            editHandle.textContent = '✎';
-            editHandle.title = 'Edit image';
-
-            const saveB64Handle = document.createElement('div');
-            saveB64Handle.className = 'save-b64-handle';
-            saveB64Handle.textContent = '64';
-            saveB64Handle.title = 'Copy Base64 string';
-
-            imageItem.appendChild(img);
-            imageItem.appendChild(resizeHandleBottomRight);
-            imageItem.appendChild(resizeHandleTopLeft);
-            imageItem.appendChild(deleteHandle);
-            imageItem.appendChild(copyPasteHandle);
-            imageItem.appendChild(editHandle);
-            imageItem.appendChild(saveB64Handle);
-
-            bindItemHandles(imageItem);
+            const imageItem = buildImageItemElement(src, {
+                clientX: x,
+                clientY: y
+            });
             whiteboardpro.appendChild(imageItem);
             updateWelcomeMessage();
             selectImage(imageItem);
@@ -1269,19 +1612,7 @@
             const handle = imageItem.querySelector('.save-b64-handle');
             if (!imgElement || !imgElement.src) return;
 
-            let dataUrl = imgElement.src;
-            if (!dataUrl.startsWith('data:')) {
-                try {
-                    const c = document.createElement('canvas');
-                    c.width = imgElement.naturalWidth || imgElement.width;
-                    c.height = imgElement.naturalHeight || imgElement.height;
-                    const ctx = c.getContext('2d');
-                    ctx.drawImage(imgElement, 0, 0);
-                    dataUrl = c.toDataURL('image/png');
-                } catch {
-                    // Fallback to src URL if remote image blocks CORS canvas read
-                }
-            }
+            const dataUrl = imageToDataUrl(imgElement);
 
             try {
                 await navigator.clipboard.writeText(dataUrl);
@@ -1710,7 +2041,6 @@
 
         function commitSquareMode() {
             if (activeEditorTool !== 'square' || !squareSourceImg) return;
-            // Render cleanly without guide border
             drawSquarePreview(false);
             clearActiveTool();
             syncResizeInputs();
@@ -2188,7 +2518,7 @@
                     const ratioVal = (temp.naturalWidth && temp.naturalHeight)
                         ? temp.naturalWidth / temp.naturalHeight
                         : 1;
-                    selectedImage.dataset.aspectRatio = ratioVal;
+                    selectedImage.dataset.aspectRatio = String(ratioVal);
                     const currentW = selectedImage.offsetWidth || 300;
                     selectedImage.style.height = `${currentW / ratioVal}px`;
                     if (imgEl) imgEl.src = dataUrl;
