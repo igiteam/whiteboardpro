@@ -886,8 +886,9 @@
         let squareDragStartOffset = { x: 0, y: 0 };
 
         function setBoardStatus(msg, mode = '') {
-            boardStatus.textContent = msg;
-            boardStatus.className = mode ? mode : '';
+            //dont use this, just take the space for no reason
+            // boardStatus.textContent = msg;
+            // boardStatus.className = mode ? mode : '';
         }
 
         function sanitizeItemId(raw) {
