@@ -277,14 +277,14 @@
             transform: translateY(-50%) scale(1.1);
         }
 
-        .save-b64-handle {
+        .save-png-handle {
             position: absolute;
             right: -11px;
             top: calc(50% + 14px);
             transform: translateY(-50%);
             width: 22px;
             height: 22px;
-            background-color: #8e44ad;
+            background-color: #1f883d;
             color: white;
             border-radius: 50%;
             z-index: 1002;
@@ -292,20 +292,19 @@
             display: none;
             justify-content: center;
             align-items: center;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 700;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
             user-select: none;
         }
 
-        .image-item:hover .save-b64-handle,
-        .image-item.selected .save-b64-handle {
+        .image-item:hover .save-png-handle,
+        .image-item.selected .save-png-handle {
             display: flex;
         }
 
-        .save-b64-handle:hover {
-            background-color: #6c3483;
+        .save-png-handle:hover {
+            background-color: #1a7f37;
             transform: translateY(-50%) scale(1.1);
         }
 
@@ -987,10 +986,10 @@
             editHandle.textContent = '✎';
             editHandle.title = 'Edit image';
 
-            const saveB64Handle = document.createElement('div');
-            saveB64Handle.className = 'save-b64-handle';
-            saveB64Handle.textContent = '64';
-            saveB64Handle.title = 'Copy Base64 string';
+            const savePngHandle = document.createElement('div');
+            savePngHandle.className = 'save-png-handle';
+            savePngHandle.textContent = '⬇';
+            savePngHandle.title = 'Save image as PNG';
 
             imageItem.appendChild(img);
             imageItem.appendChild(resizeHandleBottomRight);
@@ -998,7 +997,7 @@
             imageItem.appendChild(deleteHandle);
             imageItem.appendChild(copyPasteHandle);
             imageItem.appendChild(editHandle);
-            imageItem.appendChild(saveB64Handle);
+            imageItem.appendChild(savePngHandle);
 
             bindItemHandles(imageItem);
             return imageItem;
@@ -1238,7 +1237,7 @@
                     else img.addEventListener('load', setRatio, { once: true });
                 }
                 ensureEditHandle(item);
-                ensureSaveB64Handle(item);
+                ensureSavePngHandle(item);
                 bindItemHandles(item);
             });
         }
@@ -1253,13 +1252,15 @@
             }
         }
 
-        function ensureSaveB64Handle(imageItem) {
-            if (!imageItem.querySelector('.save-b64-handle')) {
-                const saveB64Handle = document.createElement('div');
-                saveB64Handle.className = 'save-b64-handle';
-                saveB64Handle.textContent = '64';
-                saveB64Handle.title = 'Copy Base64 string';
-                imageItem.appendChild(saveB64Handle);
+        function ensureSavePngHandle(imageItem) {
+            const oldB64 = imageItem.querySelector('.save-b64-handle');
+            if (oldB64) oldB64.remove();
+            if (!imageItem.querySelector('.save-png-handle')) {
+                const savePngHandle = document.createElement('div');
+                savePngHandle.className = 'save-png-handle';
+                savePngHandle.textContent = '⬇';
+                savePngHandle.title = 'Save image as PNG';
+                imageItem.appendChild(savePngHandle);
             }
         }
 
@@ -1276,13 +1277,13 @@
                 });
             }
 
-            const saveB64Handle = imageItem.querySelector('.save-b64-handle');
-            if (saveB64Handle && !saveB64Handle.dataset.bound) {
-                saveB64Handle.dataset.bound = '1';
-                saveB64Handle.addEventListener('pointerdown', e => e.stopPropagation());
-                saveB64Handle.addEventListener('click', async e => {
+            const savePngHandle = imageItem.querySelector('.save-png-handle');
+            if (savePngHandle && !savePngHandle.dataset.bound) {
+                savePngHandle.dataset.bound = '1';
+                savePngHandle.addEventListener('pointerdown', e => e.stopPropagation());
+                savePngHandle.addEventListener('click', async e => {
                     e.stopPropagation();
-                    await copyImageBase64String(imageItem);
+                    await saveImageAsPng(imageItem);
                 });
             }
 
@@ -1316,7 +1317,7 @@
             } else if (!hasImages && !existingWelcome) {
                 const welcome = document.createElement('div');
                 welcome.id = 'welcome';
-                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click ✎ to edit, 64 to copy Base64, or "Save / Share JSON"';
+                welcome.textContent = 'Drop images, paste (Ctrl+V / ⌘V), click ✎ to edit, ⬇ to save PNG, or "Save / Share JSON"';
                 whiteboardpro.appendChild(welcome);
             }
         }
@@ -1452,7 +1453,7 @@
             if (
                 e.target.classList.contains('copy-paste-handle') ||
                 e.target.classList.contains('edit-handle') ||
-                e.target.classList.contains('save-b64-handle')
+                e.target.classList.contains('save-png-handle')
             ) {
                 e.stopPropagation();
                 return;
@@ -1607,27 +1608,42 @@
             }
         }
 
-        async function copyImageBase64String(imageItem) {
+        async function saveImageAsPng(imageItem) {
             const imgElement = imageItem.querySelector('img');
-            const handle = imageItem.querySelector('.save-b64-handle');
+            const handle = imageItem.querySelector('.save-png-handle');
             if (!imgElement || !imgElement.src) return;
 
-            const dataUrl = imageToDataUrl(imgElement);
+            const triggerDownload = (href, filename) => {
+                const a = document.createElement('a');
+                a.href = href;
+                a.download = filename;
+                a.click();
+            };
+
+            const filename = `${imageItem.dataset.id || 'whiteboard-image'}.png`;
 
             try {
-                await navigator.clipboard.writeText(dataUrl);
-                if (handle) {
-                    handle.style.backgroundColor = '#27ae60';
-                    handle.textContent = '✓';
-                    setTimeout(() => {
-                        handle.style.backgroundColor = '';
-                        handle.textContent = '64';
-                    }, 1000);
-                }
-                showToast('Base64 string copied to clipboard');
+                const pngBlob = await convertToPngBlob(imgElement);
+                const url = URL.createObjectURL(pngBlob);
+                triggerDownload(url, filename);
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
             } catch {
-                prompt('Copy Base64 string:', dataUrl);
+                if (imgElement.src.startsWith('data:image/png')) {
+                    triggerDownload(imgElement.src, filename);
+                } else {
+                    window.open(imgElement.src, '_blank', 'noopener');
+                }
             }
+
+            if (handle) {
+                handle.style.backgroundColor = '#27ae60';
+                handle.textContent = '✓';
+                setTimeout(() => {
+                    handle.style.backgroundColor = '';
+                    handle.textContent = '⬇';
+                }, 1000);
+            }
+            showToast('Saved image as PNG');
         }
 
         async function copyImageToClipboard(imageItem) {
